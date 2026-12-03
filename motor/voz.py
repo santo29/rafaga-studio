@@ -196,5 +196,6 @@ def hablar(texto: str) -> Path:
         except OSError:
             pass
     destino = CARPETA / f"respuesta-{time.time_ns()}.mp3"
-    desde_prompt.narrar(str(texto)[:1500], desde_prompt.voz_por_defecto(), destino)
+    # Hasta lo que puede medir una respuesta del Director (director.MAX_RESPUESTA), sin partir palabras
+    desde_prompt.narrar(ia.recortar(texto, 2000), desde_prompt.voz_por_defecto(), destino)
     return destino

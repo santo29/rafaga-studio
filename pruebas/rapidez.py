@@ -17,10 +17,12 @@ import httpx  # noqa: E402
 import openai  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter  # noqa: E402
 
-from motor import actividad, claves, diseno, director, ia, marca, memoria  # noqa: E402
+from motor import actividad, claves, diseno, director, ia, marca, memoria, shorts  # noqa: E402
 
 diseno.asegurar_qt()
 tmp = Path(tempfile.mkdtemp(prefix="rafaga-rapidez-"))
+# Sin tus proyectos: sus últimos trabajos van en cada pedido al Director y la medida cambiaba según el PC
+shorts.PROYECTOS = tmp / "proyectos"
 claves.ARCHIVO, claves.AJUSTES, claves.CONEXIONES = tmp / "claves.json", tmp / "ajustes.json", tmp / "conexiones.json"
 actividad.ARCHIVO, memoria.ARCHIVO, diseno.CARPETA = tmp / "actividad.json", tmp / "memoria.json", tmp / "disenos"
 marca.ARCHIVO, marca.CARPETA_LOGO = tmp / "marca.json", tmp / "marca"

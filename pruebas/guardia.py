@@ -20,13 +20,13 @@ from pathlib import Path
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from motor import claves, conexion_mcp, director, guardia, memoria, nubes, seguro  # noqa: E402
+from motor import claves, conexion_mcp, director, guardia, marca, memoria, nubes, seguro, shorts  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 tmp = Path(tempfile.mkdtemp(prefix="rafaga-prueba-guardia-"))
 # Nada de verdad: ni tus claves, ni tu memoria, ni las configuraciones de Claude (llevan tokens de otros servidores)
 claves.ARCHIVO, claves.AJUSTES = tmp / "claves.json", tmp / "ajustes.json"
-memoria.ARCHIVO = tmp / "memoria.json"
+memoria.ARCHIVO, marca.ARCHIVO, shorts.PROYECTOS = tmp / "memoria.json", tmp / "marca.json", tmp / "proyectos"
 conexion_mcp.CLIENTES = {c: tmp / f"claude-{n}.json" for n, c in enumerate(conexion_mcp.CLIENTES)}
 nubes.MODELOS = tmp / "modelos"
 

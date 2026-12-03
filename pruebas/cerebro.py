@@ -172,6 +172,29 @@ proyecto.mkdir(parents=True)
                                                     "resultados": []}), encoding="utf-8")
 assert "Santo La Para" in memoria.para("video") and "títulos cortos" in memoria.para("video")
 assert "Santo La Para" not in memoria.para("diseno")  # Diseño la usa con su casilla «usar mi marca»
+# Los últimos trabajos son también canciones y anuncios (antes solo los videos), sin texto de terceros: el título de un
+# short es el del video ajeno, y el de una separación, la etiqueta de la canción. Las 3 canciones y anuncios más nuevos
+# no desplazan al último video, el único con su pedido
+for carpeta, datos in (("20261031-090000-anuncios", {"tipo": "anuncio", "producto": "zapatos",
+                                                     "titulo": "Anuncios · Zapatos rojos"}),
+                       ("20261031-093000-anuncios", {"tipo": "anuncio", "producto": "", "titulo": "Anuncios · IMG_ajena"}),
+                       ("20261031-100000-shorts", {"tipo": "shorts", "titulo": "Título de un video ajeno"}),
+                       ("20261031-110000-separacion", {"tipo": "separacion", "titulo": "Etiqueta ajena"}),
+                       ("20261031-120000-musica", {"tipo": "musica", "titulo": "Merengue de la playa"}),
+                       ("20261031-130000-musica", {"tipo": "musica", "titulo": "Bachata del río"}),
+                       # Un pedido con una tarjeta no viaja en cada pedido a la IA (sin el filtro saldría: tiene pedido)
+                       ("20261029-080000-video", {"tipo": "video", "titulo": "Pago del colmado",
+                                                  "prompt": "transferencias a la cuenta 9600 1234 5678 9012"})):
+    (tmp / "proyectos" / carpeta).mkdir()
+    (tmp / "proyectos" / carpeta / "proyecto.json").write_text(json.dumps({**datos, "resultados": []}),
+                                                                encoding="utf-8")
+reciente = memoria.recientes()
+assert "anuncio «Anuncios · Zapatos rojos»" in reciente and "Bachata del río" in reciente, reciente
+assert "video «La hamburguesa artesanal»: Crea un video" in reciente, reciente
+assert not any(x in reciente for x in ("video ajeno", "Etiqueta ajena", "IMG_ajena", "9600")), reciente
+assert all(x in memoria.recuerdos() for x in ("títulos cortos", "Santo La Para", "Zapatos rojos", "hamburguesa"))
+# El agente MCP la lee con listar_opciones (no en sus instrucciones: irían en cada sesión de cualquier carpeta)
+assert "títulos cortos" in json.loads(herramientas.listar_opciones())["memoria"]
 instrucciones_vistas = []
 pensar_real = ia.texto_json
 ia.texto_json = lambda instrucciones, contenido, esquema, **k: instrucciones_vistas.append((instrucciones, contenido)) \

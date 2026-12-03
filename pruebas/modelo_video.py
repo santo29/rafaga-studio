@@ -15,7 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from motor import claves, desde_prompt, director, ia, memoria, nube, nubes  # noqa: E402
+from motor import claves, desde_prompt, director, ia, marca, memoria, nube, nubes, shorts  # noqa: E402
 from ui import comun  # noqa: E402
 from ui.paginas import crear as pagina_crear  # noqa: E402
 
@@ -24,6 +24,7 @@ QMessageBox.exec = lambda caja: QMessageBox.Ok  # sin ventana no hay quien pulse
 tmp = Path(tempfile.mkdtemp(prefix="rafaga-modelo-video-"))
 claves.ARCHIVO, claves.AJUSTES = tmp / "claves.json", tmp / "ajustes.json"  # nunca las claves del usuario
 nubes.USO, nube.USO, memoria.ARCHIVO = tmp / "uso_nubes.json", tmp / "uso_nube.json", tmp / "memoria.json"
+marca.ARCHIVO, shorts.PROYECTOS = tmp / "marca.json", tmp / "proyectos"  # listar_opciones lee la memoria
 
 
 def esperar(condicion, plazo=10):

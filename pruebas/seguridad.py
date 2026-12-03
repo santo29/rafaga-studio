@@ -261,13 +261,16 @@ import types  # noqa: E402
 
 import httpx  # noqa: E402
 
-from motor import conexion_mcp, director, herramientas, memoria, nube, serie  # noqa: E402
+from motor import conexion_mcp, director, herramientas, marca, memoria, nube, serie  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 carpeta_prueba = Path(tempfile.mkdtemp(prefix="rafaga-guardia-"))
 claves_reales = claves.ARCHIVO, claves.AJUSTES
 claves.ARCHIVO, claves.AJUSTES = carpeta_prueba / "claves.json", carpeta_prueba / "ajustes.json"  # nunca las de verdad
 memoria_real, memoria.ARCHIVO = memoria.ARCHIVO, carpeta_prueba / "memoria.json"
+# Ni tu marca ni tus trabajos: listar_opciones los da con la memoria, y la prueba 23 dependería de lo que tengas
+marca_real, proyectos_reales = marca.ARCHIVO, shorts.PROYECTOS
+marca.ARCHIVO, shorts.PROYECTOS = carpeta_prueba / "marca.json", carpeta_prueba / "proyectos"
 
 # 16. Un enlace del disco (junction o symlink) que lleva a una carpeta de red se rechaza SIN seguirlo: seguirlo ya
 # conectaría por SMB y mandaría la huella NTLM. Una junction local sigue valiendo.
@@ -700,5 +703,6 @@ assert 'extra_options="--only-binary :all: --uploaded-prior-to P7D"' in modal_ap
 
 claves.ARCHIVO, claves.AJUSTES = claves_reales
 memoria.ARCHIVO = memoria_real
+marca.ARCHIVO, shorts.PROYECTOS = marca_real, proyectos_reales
 
 print("Ataques de la verificación bloqueados.")

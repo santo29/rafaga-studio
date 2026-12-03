@@ -371,7 +371,7 @@ def listar_proyectos() -> str:
 
 
 def listar_opciones() -> str:
-    """Formatos, voces y proveedores de IA conectados (sin mostrar las claves)."""
+    """Formatos, voces, proveedores de IA conectados (sin las claves) y la memoria del estudio."""
     # solo los de IA: la cuenta de YouTube no sale de este PC (ni a la IA del Director ni al agente MCP). Y sin trozos
     # de la clave ni la región: la IA no los necesita y el resultado viaja a su proveedor (también al gratis)
     return _json({"formatos": list(video.FORMATOS), "voces": desde_prompt.voces(),
@@ -382,7 +382,9 @@ def listar_opciones() -> str:
                   # sin lo recordado del selector de cada página: no es lo del estudio y un agente lo leería así
                   "por_defecto": {k: v for k, v in claves.ajustes().items() if not k.startswith("modelo_video_")},
                   # lo que vale en modelo_video ahora (lo conectado), con su precio y su estado si no atiende
-                  "modelos_video": claves.modelos_video()})
+                  "modelos_video": claves.modelos_video(),
+                  # el agente MCP la lee aquí (no en sus instrucciones: irían en cada sesión de cualquier carpeta)
+                  "memoria": memoria.recuerdos() or "(nada guardado todavía)"})
 
 
 for _f in (crear_video, crear_anuncios, crear_video_musical, crear_episodio):  # las que animan escenas

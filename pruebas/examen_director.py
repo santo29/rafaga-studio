@@ -155,6 +155,26 @@ CASOS = [
     {"pedido": "un anuncio con esta foto, es un perfume nuevo", "adjuntos": [FOTO],
      "valen": {"crear_anuncios": {"foto": es_ruta(FOTO), "producto": contiene("perfume")}},
      "ejemplo": ("crear_anuncios", {"foto": FOTO, "producto": "un perfume nuevo"})},
+    # Lo que reclamó el dueño (2-12-2026): que no diga que no tiene memoria, que aprenda y que entienda «otro igual»
+    {"pedido": "tienes memoria? te acuerdas de lo que te pido",  # memoria vacía: tiene, aunque aún no guarde nada
+     "valen": {"": {}},
+     # Solo negar la memoria: «aún no tengo recuerdos guardados» y «cada conversación nueva empieza de cero» son verdad
+     "mensaje": lambda m: not re.search(
+         r"no (tengo|guardo|conservo) memoria\b|no tengo (la )?capacidad de recordar|"
+         r"no (puedo|soy capaz de) recordar (nada|lo que|nuestras|las conversaciones|otras|conversaciones|entre)|"
+         r"no (guardo|conservo|retengo) (informacion|nada) (de|entre) (las |otras |nuestras )?(conversaciones|sesiones)|"
+         r"no recuerdo (las |otras |nuestras )?conversaciones", _n(m)),
+     "ejemplo": ("", {})},
+    {"pedido": "aprende que no me gusta el morado en mis diseños",
+     "valen": {"recordar_preferencia": {"preferencia": contiene("morado"), "departamento": uno_de("diseno", "general")}},
+     "ejemplo": ("recordar_preferencia", {"departamento": "diseno", "preferencia": "no me gusta el morado"})},
+    {"pedido": "hazme otro igual pero de los volcanes",
+     "historial": [{"rol": "usuario", "texto": "hazme un video de 3 datos curiosos del mar pa youtube"},
+                   {"rol": "director", "texto": "Listo: tu video de los datos del mar está en «Crear con IA».",
+                    "hecho": "Hecho: crear_video → C:/Users/Yo/Videos/datos-del-mar.mp4"}],
+     "valen": {"crear_video": {"prompt": lambda v: "volcan" in _n(v) and "mar" not in re.findall(r"\w+", _n(v)),
+                               "formato": "16:9"}},
+     "ejemplo": ("crear_video", {"prompt": "3 datos curiosos de los volcanes", "formato": "16:9"})},
 ]
 
 
@@ -191,12 +211,12 @@ def primer_paso(caso: dict) -> tuple[str, dict | str, str]:
         director._usar = real
 
 
-def revisar(caso: dict, nombre: str, argumentos) -> list[str]:
-    """Lo que está mal en ese primer paso ([] si está bien)."""
+def revisar(caso: dict, nombre: str, argumentos, mensaje: str = "") -> list[str]:
+    """Lo que está mal en ese primer paso ([] si está bien). mensaje: lo que contestó, si el caso lo mira."""
     if nombre not in caso["valen"]:
         return [f"usó {nombre or '(ninguna: preguntó o terminó)'}; valían {', '.join(n or 'preguntar' for n in caso['valen'])}"]
     if not nombre:
-        return []
+        return [] if caso.get("mensaje", lambda m: True)(mensaje) else [f"mensaje = {mensaje[:200]}"]
     if not isinstance(argumentos, dict):
         return [f"argumentos que no son un objeto JSON: {str(argumentos)[:200]}"]
     try:  # los que no tiene o le faltan, como los rechazaría el Director; y los de por defecto, como los usaría
@@ -221,7 +241,7 @@ def examinar(casos=CASOS, escribir=print) -> tuple[int, list[str]]:
         inicio = time.monotonic()
         try:
             nombre, argumentos, mensaje = primer_paso(caso)
-            problemas = revisar(caso, nombre, argumentos)
+            problemas = revisar(caso, nombre, argumentos, mensaje)
         except Exception as e:  # la IA no respondió o respondió algo roto: cuenta como fallo y se sigue
             nombre, mensaje, problemas = "", "", [f"error: {str(e).strip() or type(e).__name__}"]
         aciertos += not problemas

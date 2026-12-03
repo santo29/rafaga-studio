@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
 import httpx  # noqa: E402
 
-from motor import claves, herramientas, publicar, shorts  # noqa: E402
+from motor import claves, herramientas, marca, memoria, publicar, shorts  # noqa: E402
 
 CODIGO, ACCESO, REFRESCO, SECRETO = "4/codigo-de-un-uso", "ya29.acceso-falso", "1//refresco-falso", "GOCSPX-secreto"
 retos, rutas, subidas, metadatos = [], [], [], []
@@ -107,6 +107,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     d = Path(d)
     claves.ARCHIVO, claves.AJUSTES = d / "claves.json", d / "ajustes.json"
     publicar.HISTORIAL, shorts.PROYECTOS = d / "publicaciones.json", d / "proyectos"
+    memoria.ARCHIVO, marca.ARCHIVO = d / "memoria.json", d / "marca.json"  # listar_opciones lee la memoria
     cliente = d / "client_secret.json"
     cliente.write_text(json.dumps({"installed": {"client_id": "123-abc.apps.googleusercontent.com",
                                                  "client_secret": SECRETO, "redirect_uris": ["http://localhost"]}}),

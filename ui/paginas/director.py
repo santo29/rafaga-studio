@@ -1511,6 +1511,8 @@ def ver_memoria(padre) -> QDialog:
     lay = QVBoxLayout(ventana)
     lay.addWidget(etiqueta(t("Lo que el Director recuerda de tus gustos, por departamento. Se guarda en este PC y va "
                              "dentro de los pedidos a tu IA. Para añadir algo, díselo: «recuerda que…»."), "sub"))
+    lay.addWidget(etiqueta(t("También usa tu marca («Mi marca», en Diseño) y tus últimos"
+                             " trabajos («Mis proyectos»); esos no se borran aquí."), "sub"))
     lista = QListWidget()
     lay.addWidget(lista, 1)
     fila = QHBoxLayout()
@@ -1530,7 +1532,7 @@ def ver_memoria(padre) -> QDialog:
                 item.setData(Qt.UserRole, (departamento, p))
                 lista.addItem(item)
         if not lista.count():
-            lista.addItem(t("Todavía no recuerda nada."))
+            lista.addItem(t("Todavía no hay gustos guardados."))
         borrar.setEnabled(bool(lista.item(0).data(Qt.UserRole)))
         lista.setCurrentRow(0)
 
@@ -1636,7 +1638,8 @@ class PaginaDirector(QWidget):
         fila.addStretch()
         self.nueva = boton(t("Nueva conversación"))
         self.nueva.setIcon(icono("square-pen"))
-        self.nueva.setToolTip(t("Empieza de cero. Lo que hiciste sigue en «Mis proyectos»."))
+        self.nueva.setToolTip(t("Empieza de cero: el Director olvida esta conversación. Tus gustos guardados "
+                                "(«Memoria del estudio») y lo que hiciste («Mis proyectos») se quedan."))
         self.nueva.clicked.connect(self.nueva_conversacion)
         recuerdos = boton(f"🧠  {t('Memoria del estudio')}")
         recuerdos.setToolTip(t("Lo que el Director recuerda de tus gustos: verlo y borrarlo"))

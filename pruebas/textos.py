@@ -127,10 +127,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         r = director.dirigir("hazme un video")
         assert r["mensaje"] == ("¡Listo! Hice tu video:\n• 45 segundos\nSiguiente paso\nMíralo en Crear o en YouTube: "
                                 "https://youtu.be/abc."), r["mensaje"]
-        ia.texto_json = lambda instrucciones, pedido, esquema, **k: {"mensaje": "palabra " * 200, "herramienta": "",
+        # Sin herramienta, el mensaje es la respuesta entera (un texto que pidió): hasta 2000, no 600
+        ia.texto_json = lambda instrucciones, pedido, esquema, **k: {"mensaje": "palabra " * 400, "herramienta": "",
                                                                  "argumentos": "{}"}
         largo = director.dirigir("algo")["mensaje"]
-        assert len(largo) <= 600 and largo.endswith("palabra…"), largo[-30:]
+        assert 600 < len(largo) <= director.MAX_RESPUESTA and largo.endswith("palabra…"), (len(largo), largo[-30:])
 
         # ---------- YouTube: lo que se pregunta es lo que se publica, sin Markdown ----------
         args = {"archivo": "C:/x/gatos.mp4", "titulo": "**Gatos que hablan** | Episodio 1",

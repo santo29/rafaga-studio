@@ -130,7 +130,7 @@ the exact command to copy.
 | `recordar_preferencia` | Saves a lasting preference for future jobs |
 | `listar_series` | Lists the animated series (read only) |
 | `listar_proyectos` | Lists your projects (read only) |
-| `listar_opciones` | Lists formats, voices and connected AI services, without showing keys (read only) |
+| `listar_opciones` | Lists formats, voices and connected AI services, without showing keys, and the studio memory: your saved preferences, your brand (without the logo) and your last works (read only) |
 
 </details>
 

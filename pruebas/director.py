@@ -248,9 +248,28 @@ try:
         assert not ia.cabe_gratis(director._instrucciones(director.catalogo_corto(), "", ""), director._contexto(
             largo, historial[-director.MAX_HISTORIAL_CORTO:], [], "", memo, corto=True), director.ESQUEMA)
         instr, turno = director._compacto(largo, historial, [], "", memo)
-        assert "C:/c.mp3" in turno and "Lo que recuerdas" not in turno and ia.cabe_gratis(instr, turno, director.ESQUEMA)
+        assert "C:/c.mp3" in turno and "recuerdo recuerdo" not in turno and "no cabe en este turno" in turno \
+            and ia.cabe_gratis(instr, turno, director.ESQUEMA)
+        # Sin nada guardado, al recortar no se dice que no cupo (sería mentira): «nada guardado» sigue siendo verdad
+        assert "no cabe en este turno" not in director._compacto(largo, historial, [], "", "")[1]
         instr, turno = director._compacto("x" * 3500, historial, [], "", memo)
         assert "(no cabe aquí)" in turno or "(solo lo último" in turno, turno[-600:]
+        # Los ejemplos se quitan de uno en uno desde el último: todos de golpe se llevaban el de los dibujos animados
+        sin_pedido = sum(len(m["content"]) for m in ia._mensajes_gratis(
+            f"{director._instrucciones(director.catalogo_corto(), '', director.EJEMPLOS)}\n\n{ia.TEXTO_PLANO}",
+            director._contexto("", [], [], "", "", corto=True), director.ESQUEMA))
+        instr, _ = director._compacto("x" * (ia.LIMITE_GRATIS - sin_pedido + 10), [], [], "", "")
+        assert "gallina detective" in instr and director.EJEMPLOS not in instr \
+            and director.EJEMPLOS.rsplit("\n- ", 1)[0] in instr
+        # La memoria (600 letras) se quita antes que cualquier ejemplo: después, se perdía también el de los dibujos
+        sin_pedido = sum(len(m["content"]) for m in ia._mensajes_gratis(
+            f"{director._instrucciones(director.catalogo_corto(), '', director.EJEMPLOS)}\n\n{ia.TEXTO_PLANO}",
+            director._contexto("", [], [], "", None, corto=True), director.ESQUEMA))
+        instr, turno = director._compacto("x" * (ia.LIMITE_GRATIS - sin_pedido - 5), [], [], "", memo)
+        assert director.EJEMPLOS in instr and "no cabe en este turno" in turno and "recuerdo recuerdo" not in turno
+        # Y si cabe, la memoria (aunque pase de 120 letras) llega entera, sin el aviso
+        instr, turno = director._compacto("hola", [], [], "", "recuerdo " * 20)
+        assert "recuerdo recuerdo" in turno and "no cabe en este turno" not in turno and director.EJEMPLOS in instr
     finally:
         ia._texto_gratis, claves.para, ia.texto_json = gratis_real, para_real, _pensar
     try:
@@ -986,6 +1005,10 @@ import asyncio  # noqa: E402
 import mcp_server  # noqa: E402
 
 assert {h.name for h in asyncio.run(mcp_server.mcp.list_tools())} == set(herramientas.TODAS)
+# El agente MCP sabe que el estudio tiene memoria (decía que no) y la lee con listar_opciones: sus datos no van en las
+# instrucciones, que llegan a cada sesión de cualquier carpeta aunque no use Ráfaga
+assert mcp_server.mcp.instructions == f"{mcp_server.REGLAS}\n\n{mcp_server.MEMORIA}"
+assert "Nunca digas que el estudio no tiene memoria" in mcp_server.MEMORIA and "listar_opciones" in mcp_server.MEMORIA
 
 # ---------- Director coherente: elige bien, pasa el pedido entero y deja escribir al especialista ----------
 from motor import desde_prompt, diseno_ia, musica, nichos  # noqa: E402
@@ -997,6 +1020,9 @@ REGLA_FALTAS = ("El pedido lo escribe una persona que puede tener faltas (b/v, s
 assert REGLA_FALTAS in director.INSTRUCCIONES
 assert "Dibujos animados" in director.INSTRUCCIONES and "estampado" in director.INSTRUCCIONES
 assert "escríbelos tú" not in director.INSTRUCCIONES and "DE PAGO" in director.INSTRUCCIONES  # sin pagar sin preguntar
+# Sabe que tiene memoria (contestaba que no) y qué es «otro igual pero…» (repetía el tema viejo)
+assert "nunca digas que no tienes memoria" in director.INSTRUCCIONES and "otro igual pero" in director.INSTRUCCIONES
+assert "departamento: general | video" in director.catalogo_corto()  # la IA gratis se lo inventaba
 catalogo = director.catalogo()
 assert not [o for o in director.OCULTOS if o in catalogo], catalogo  # ni como argumento ni explicados
 assert "estampado" in catalogo and "Dibujos animados" in catalogo and "opacidad" not in catalogo
@@ -1172,6 +1198,30 @@ try:
     largo = {"herramienta": "crear_video", "argumentos": {}, "resultado": json.dumps(
         {"relleno": "x" * 5000, "resultados": [{"archivo": "C:/x/final.mp4", "titulo": "t"}]})}
     assert "C:/x/final.mp4" in director._contexto("p", [], [largo])
+    # La memoria vacía se dice (sin el bloque, la IA contestaba que no tiene memoria); None (no cupo), en una línea
+    assert "nada guardado todavía" in director._contexto("p", [], [])
+    assert "no cabe en este turno" in director._contexto("p", [], [], recuerdos=None)
+    assert "- diseno: sin morado" in director._contexto("p", [], [], recuerdos="- diseno: sin morado")
+    # El resumen dice lo que pidió cada paso («otro igual pero…»), sin nada que parezca una ruta (daría permiso) ni un
+    # dato sensible (se guarda en la conversación); un precio con punto sí
+    linea = director._linea_hecha({"herramienta": "crear_video", "argumentos": {
+        "prompt": "3 datos del mar a RD$1.500", "formato": "16:9", "titulo": "mira C:/secreto.png", "idea": "foto.png",
+        "estilo": "cuenta 4111 1111 1111 1111", "pedido": "logo D:reunion.3gp",
+        "producto": "pago 5500  0000\n0000  0004"},  # con dos espacios y un salto: al juntarlos es una tarjeta
+        "resultado": json.dumps({"resultados": [{"archivo": "C:/x/mar.mp4", "titulo": "t"}]})})
+    assert "→ C:/x/mar.mp4 (prompt «3 datos del mar a RD$1.500»" in linea and "formato «16:9»" in linea, linea
+    assert not any(x in linea for x in ("secreto", "foto.png", "4111", "reunion", "5500")), linea
+    # La última respuesta del Director va entera («cámbiale el último párrafo»); las de antes, cortas
+    texto_largo = "parrafo " * 180 + "FINAL"
+    turno = director._contexto("cámbiale el último párrafo", [{"rol": "director", "texto": "viejo " * 200 + "OCULTO"},
+                                                             {"rol": "usuario", "texto": "escríbeme la descripción"},
+                                                             {"rol": "director", "texto": texto_largo}], [])
+    assert texto_largo in turno and "OCULTO" not in turno
+    # Cada línea del resumen se corta por separado: un primer paso largo no esconde la ruta del segundo
+    largo_hecho = "\n".join([f"Hecho: crear_cancion → C:/x/c.mp3 (idea «{'a' * 300}»)",
+                             "Hecho: crear_video_musical → C:/x/videomusical.mp4"])
+    assert "C:/x/videomusical.mp4" in director._contexto("p", [{"rol": "director", "texto": "Listo",
+                                                               "hecho": largo_hecho}], [], corto=True)
     # La IA sabe qué día y hora es (para «programa el video para mañana a las 6»)
     assert datetime.now().strftime("%Y-%m-%d") in director._contexto("p", [], [])
     assert "2026-10-25" not in director.catalogo()  # ninguna fecha fija de ejemplo que le sirva de ancla

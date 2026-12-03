@@ -408,7 +408,7 @@ assert voz.si_o_no("espérate") is False and voz.si_o_no("aguanta un momento") i
 # ---------- El examen del Director, comprobado con una IA falsa (el de verdad gasta: no va aquí) ----------
 from pruebas import examen_director as examen  # noqa: E402
 
-assert 15 <= len(examen.CASOS) <= 30 and all(c["ejemplo"][0] in c["valen"] for c in examen.CASOS)
+assert 15 <= len(examen.CASOS) <= 40 and all(c["ejemplo"][0] in c["valen"] for c in examen.CASOS)
 examen.PAUSA = 0
 real = director._usar
 
@@ -430,6 +430,15 @@ try:
     malo = ("crear_diseno", {"pedido": "otra cosa", "tipo": "logo"})
     assert examen.revisar(examen.CASOS[1], *malo) == ['tipo = "logo"', 'pedido = "otra cosa"']
     assert "argumentos no válidos" in examen.revisar(examen.CASOS[1], "crear_diseno", {"color": "rojo"})[0]
+    memo = next(c for c in examen.CASOS if "mensaje" in c)  # el que mira lo que contesta, no solo la herramienta
+    assert examen.revisar(memo, "", {}, "Sí: guardo tus gustos en este PC; aún no hay nada guardado.") == []
+    for negar in ("Lo siento, no tengo memoria de otras conversaciones.", "No tengo la capacidad de recordar "
+                  "conversaciones anteriores.", "No guardo información entre conversaciones.",
+                  "No recuerdo nuestras conversaciones anteriores."):
+        assert examen.revisar(memo, "", {}, negar)[0].startswith("mensaje"), negar
+    for verdad in ("Sí, tengo memoria entre sesiones, pero aún no tengo memorias guardadas tuyas.",
+                   "Sí, guardo tus gustos en este PC; lo que no puedo recordar son claves ni contraseñas."):
+        assert examen.revisar(memo, "", {}, verdad) == [], verdad
     ia.texto_json = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cuota agotada"))
     aciertos, fallos = examen.examinar(examen.CASOS[:1], escribir=lambda texto: None)
     assert aciertos == 0 and "cuota agotada" in fallos[0]

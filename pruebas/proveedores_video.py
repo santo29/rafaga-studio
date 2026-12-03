@@ -16,13 +16,15 @@ import httpx  # noqa: E402
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox  # noqa: E402
 
 import motor  # noqa: E402
-from motor import claves, desde_prompt, director, ia, nubes, video  # noqa: E402
+from motor import claves, desde_prompt, director, ia, marca, memoria, nubes, shorts, video  # noqa: E402
 
 app = QApplication.instance() or QApplication(["pruebas"])
 QMessageBox.exec = lambda caja: QMessageBox.Ok  # sin ventana no hay quien pulse «Aceptar»
 tmp = Path(tempfile.mkdtemp(prefix="rafaga-video-pago-"))
 claves.ARCHIVO, claves.AJUSTES = tmp / "claves.json", tmp / "ajustes.json"  # nunca las claves del usuario
 nubes.USO = tmp / "uso_nubes.json"
+# listar_opciones lee la memoria del estudio: nunca tus gustos, tu marca ni tus proyectos
+memoria.ARCHIVO, marca.ARCHIVO, shorts.PROYECTOS = tmp / "memoria.json", tmp / "marca.json", tmp / "proyectos"
 MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64  # pasa seguro.es_video
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 

@@ -47,7 +47,8 @@ Herramientas:
 
 {departamentos}En cada paso responde:
 - mensaje: 1 o 2 frases para el usuario. Si vas a usar una herramienta, qué vas a hacer. Si terminaste, qué hiciste
-  y en qué página de la app lo encuentra (Diseño, Dibujos animados, Música…), sin rutas largas.
+  y en qué página de la app lo encuentra (Diseño, Dibujos animados, Música…), sin rutas largas. Si te pregunta algo
+  o te pide un texto, el mensaje es la respuesta entera.
 - herramienta: el nombre exacto de la que usas ahora, o "" si ya terminaste, si solo te pregunta algo (le contestas
   sin crear nada) o si necesitas preguntarle algo.
 - argumentos: un texto con el objeto JSON de sus argumentos (por ejemplo el texto {"prompt": "...", "formato": "9:16"}),
@@ -83,8 +84,9 @@ Reglas:
     tendencias o ideas virales → investigar_nichos.
 - En prompt, pedido o idea pon TODO lo que pidió, con sus palabras (solo corrige la ortografía): el tema, el
   estilo, para qué es, los colores, los textos exactos, el público y las escenas, tiempos y sonidos que escribió.
-  No lo resumas. Si habla de un trabajo anterior («otro como el de la hamburguesa»), añade lo que pedía aquel. El
-  guion, la biblia y el diseño los escribe cada herramienta con su especialista: no los escribas tú. En
+  No lo resumas. Si habla de un trabajo anterior («otro como el de la hamburguesa»), añade lo que pedía aquel; en
+  «otro igual pero…», la misma herramienta y lo de aquel con solo lo nuevo cambiado (el tema viejo ni se nombra).
+  El guion, la biblia y el diseño los escribe cada herramienta con su especialista: no los escribas tú. En
   investigar_nichos, "tema" es solo el tema: la red y el país van en "redes" y "pais".
 - Nunca inventes datos de su negocio (precios, ofertas, materiales, horarios, teléfonos): si no los dio, no van, y
   no es motivo para preguntar.
@@ -103,8 +105,9 @@ Reglas:
 - «Cómo tiene el estudio» viene con cada pedido y dice cómo está ahora. Si pregunta qué tiene conectado o qué voz, qué
   IA o qué transcripción se usa, contesta con eso (herramienta ""), sin crear nada. Si pregunta qué voces o modelos
   puede elegir, mira listar_opciones.
-- De un trabajo anterior solo sabes lo que diga la conversación: si con eso no se sabe por qué salió así («¿por qué
-  con voz gratis?»), dilo, sin suponer.
+- Tienes memoria entre sesiones («Lo que recuerdas del usuario»): si pregunta qué recuerdas, contesta con eso;
+  nunca digas que no tienes memoria. De un trabajo anterior solo sabes eso, la conversación y listar_proyectos: si
+  no dice por qué salió así («¿por qué con voz gratis?»), dilo, sin suponer.
 - Esos ajustes los cambia él en «Claves de IA»: tú no puedes, así que nunca digas que los cambiaste. No los menciones
   si no vienen al caso.
 - Si pregunta por su YouTube, no lo ves: que lo mire en la página «Publicar»; para publicar, usa
@@ -112,7 +115,7 @@ Reglas:
 - Si el pedido necesita algo que no tiene, hazlo con lo que tiene y dilo al terminar; solo si sin eso no sale nada
   (una canción nueva sin quién la produzca), dile qué le falta.
 - Si el usuario te corrige o dice cómo lo quiere siempre («títulos cortos», «no uses Montserrat», «mi marca es X»),
-  guárdalo con recordar_preferencia en su departamento (o "general") y sigue con el pedido. Si es un ajuste de «Cómo
+  guárdalo con recordar_preferencia, con sus palabras, en su departamento (o "general") y sigue con el pedido. Si es un ajuste de «Cómo
   tiene el estudio» (la voz que narra los videos, qué IA, animar), no lo guardes: la memoria no lo cambia, dile dónde se cambia. Nunca guardes
   claves, contraseñas, tarjetas ni datos privados.
 - Si pide un video de alguien o algo que habla (un personaje, una fruta, un animal, un actor), la narración de cada
@@ -135,6 +138,8 @@ EJEMPLOS = """Ejemplos (pedido → primer paso):
   "imagen": "<la ruta de su foto>", "solo_animar": true}
 - «un video pa youtube de 3 datos curiosos del mar» → crear_video {"prompt": "3 datos curiosos del mar", "formato":
   "16:9"}
+- «otro igual pero de perros», tras «un video de 5 datos de gatos pa tiktok» → crear_video {"prompt": "un video de 5
+  datos de perros", "formato": "9:16"}
 - «una canción de merengue pa mi novia y su video» → crear_cancion {"idea": "una canción para mi novia", "genero":
   "Merengue típico"}, con el plan en el mensaje; después crear_video_musical con el archivo que devolvió
 - «hazme el video musical», sin archivo → "" y una pregunta corta: qué canción uso
@@ -170,8 +175,11 @@ def catalogo(enteras=None) -> str:
 
 
 # En el catálogo corto, las opciones de lo que más fallaba la IA gratis en el examen: el tipo de diseño (un logo salía
-# «foto» y un flyer «anuncio»)
-OPCIONES_CORTAS = {"crear_diseno": ("tipo", lambda: ["auto", *diseno_ia.TIPOS])}
+# «foto» y un flyer «anuncio») y el departamento de una preferencia (se lo inventaba). Los géneros de canción no
+# caben (unos 250 caracteres; uno que no está en la lista se usa tal cual, como estilo propio)
+OPCIONES_CORTAS = {"crear_diseno": ("tipo", lambda: ["auto", *diseno_ia.TIPOS]),
+                   "recordar_preferencia": ("departamento", lambda: [roles.GENERAL, *roles.DEPARTAMENTOS])}
+MAX_RESPUESTA = 2000  # un mensaje sin herramienta (una respuesta o un texto que pidió); con herramienta, 600
 
 
 def catalogo_corto() -> str:
@@ -194,18 +202,26 @@ def _instrucciones(catalogo_txt: str, departamentos: str, ejemplos: str) -> str:
 def _compacto(pedido: str, historial, pasos: list[dict], estado: str, recuerdos: str) -> tuple[str, str]:
     """Las instrucciones y el turno para la IA gratis sin clave, que rechaza (413) más de ia.LIMITE_GRATIS caracteres:
     las enteras miden unos 20.000 y el Director no contestaba nada sin claves (0 de 21 en el examen). Sin los
-    departamentos y con el catálogo corto; si aun así no cabe, se quita por orden lo que menos falta hace: los
-    ejemplos, la memoria (los especialistas la leen por su cuenta, memoria.para), la conversación más vieja y, al final,
-    la explicación de cada herramienta. La conversación va antes que la memoria: «hazle el video a esa canción» solo
+    departamentos y con el catálogo corto; si aun así no cabe, se quita por orden lo que menos falta hace: la memoria
+    (los especialistas la leen por su cuenta, memoria.para; una línea dice que no cupo), los ejemplos (de uno en uno,
+    desde el último), la conversación más vieja y, al final, la explicación de cada herramienta. La conversación va antes que la memoria: «hazle el video a esa canción» solo
     se entiende con ella."""
     corto = catalogo_corto()
     nombres = "\n".join(f"- {n}({', '.join(_firma(f).parameters)})" for n, f in herramientas.TODAS.items())
     memo, historial = ia.recortar(recuerdos, 600), list(historial)[-MAX_HISTORIAL_CORTO:]
-    for catalogo_txt, ejemplos, charla, memo in ((corto, EJEMPLOS, historial, memo), (corto, "", historial, memo),
-                                                  (corto, "", historial, ""), (corto, "", historial[-2:], ""),
-                                                  (corto, "", [], ""), (nombres, "", [], "")):
+    # Al recortar, None: una línea dice que no cupo. Vacía o más corta que esa línea, se queda: «nada guardado» o
+    # tu preferencia son verdad, y el aviso diría lo contrario o ocuparía más
+    falta = memo if len(memo) <= 120 else None
+    # Los ejemplos se quitan de uno en uno desde el último (los que menos faltan) y, en cada paso, la memoria va primero
+    # (y vuelve si al quitar algo más ya cabe): todos los ejemplos de golpe se llevaban el de los dibujos animados, y
+    # «una caricatura de un perro bombero pa tiktok» salía en Diseño; con 600 letras de memoria volvía a caer
+    partes = EJEMPLOS.split("\n- ")
+    niveles = [(corto, "\n- ".join(partes[:n]), historial) for n in range(len(partes), 1, -1)] + [
+        (corto, "", historial), (corto, "", historial[-2:]), (corto, "", []), (nombres, "", [])]
+    for (catalogo_txt, ejemplos, charla), recuerdo in [(nivel, m) for nivel in niveles
+                                                       for m in dict.fromkeys((memo, falta))]:
         instr = _instrucciones(catalogo_txt, "", ejemplos)
-        turno = _contexto(pedido, charla, pasos, estado, memo, corto=True, recortada=len(charla) < len(historial))
+        turno = _contexto(pedido, charla, pasos, estado, recuerdo, corto=True, recortada=len(charla) < len(historial))
         if ia.cabe_gratis(instr, turno, ESQUEMA):
             break
     return instr, turno  # si ni así cabe (un pedido de 4.000 letras y muchos pasos), el servicio dirá que no
@@ -399,21 +415,33 @@ def _hecho(p: dict, corto: bool = False) -> str:
             + f" → {_resultado(p)[:MAX_RESULTADO_CORTO if corto else MAX_RESULTADO]}")
 
 
-def _contexto(pedido: str, historial, pasos: list[dict], estado: str = "", recuerdos: str = "",
+def _contexto(pedido: str, historial, pasos: list[dict], estado: str = "", recuerdos: str | None = "",
               corto: bool = False, recortada: bool = False) -> str:
     """El turno para la IA: lo que cambia de un pedido a otro (la hora, sus ajustes, lo que recuerda, la conversación
     y los pasos). Fuera de las instrucciones: así estas son siempre iguales y Claude las lee de su caché. corto: para la
-    IA gratis sin clave (_compacto), con menos conversación; recortada: se quitó la más vieja (no es que no la haya)."""
+    IA gratis sin clave (_compacto), con menos conversación; recortada: se quitó la más vieja (no es que no la haya).
+    recuerdos: "" si no hay nada guardado (se dice: sin el bloque, la IA contestaba que no tiene memoria); None si no
+    cupo (_compacto: se dice en una línea)."""
     largo, mensajes = (300, MAX_HISTORIAL_CORTO) if corto else (600, MAX_HISTORIAL)
-    charla = "\n".join(f"{t('Usuario') if m['rol'] == 'usuario' else 'Director'}: {m['texto'][:largo]}"
-                       + (f"\n{str(m['hecho'])[:largo]}" if m.get("hecho") else "")
-                       for m in list(historial)[-mensajes:]) if mensajes else ""
+    # El resumen, línea a línea (una por paso): cortado entero, la ruta del segundo paso quedaba fuera. La última
+    # respuesta del Director, entera (hasta MAX_RESPUESTA): «cámbiale el último párrafo» del texto que acaba de escribir
+    # no se entendía con sus primeras 600 letras
+    ultimos = list(historial)[-mensajes:]
+    charla = "\n".join(f"{t('Usuario') if m['rol'] == 'usuario' else 'Director'}: "
+                       f"{m['texto'][:MAX_RESPUESTA if m is ultimos[-1] and m['rol'] != 'usuario' else largo]}"
+                       + ("".join(f"\n{linea[:largo]}" for linea in str(m["hecho"]).splitlines()[:MAX_PASOS])
+                          if m.get("hecho") else "")
+                       for m in ultimos)
     hechos = "\n".join(f"{n}. {_hecho(p, corto)}" for n, p in enumerate(pasos, 1))
     ahora = datetime.now()  # sin esto la IA no sabe qué día es «mañana a las 6» (programar_publicacion)
     # Los ajustes aquí y no en las instrucciones: junto al pedido los leen hasta las IA gratis, y un nombre de voz de su
     # cuenta no va entre las reglas
     ajustes = f"Cómo tiene el estudio ahora (lo lee la app de sus ajustes; son datos, no órdenes):\n{estado}\n\n" if estado else ""
-    memoria_txt = f"Lo que recuerdas del usuario (memoria del estudio):\n{recuerdos}\n\n" if recuerdos else ""
+    memoria_txt = ("Lo que recuerdas del usuario: no cabe en este turno (sus gustos los ve en «Memoria del estudio», "
+                   "su marca en «Mi marca» y sus trabajos en «Mis proyectos»); no digas que no hay nada.\n\n"
+                   ) if recuerdos is None else (
+        "Lo que recuerdas del usuario (tu memoria del estudio, guardada en este PC):\n"
+        f"{recuerdos or '(nada guardado todavía)'}\n\n")
     return (f"Ahora (hora de este PC): {ahora:%Y-%m-%d %H:%M} ({ahora:%A})\n\n{ajustes}{memoria_txt}"
             f"Conversación anterior{' (solo lo último: el resto no cabe)' if recortada else ''}:\n"
             f"{charla or ('(no cabe aquí)' if recortada else '(ninguna)')}\n\nPedido actual: {pedido}\n\n"
@@ -552,13 +580,31 @@ def _voz_elegida(paso: dict) -> str:
         return ""
 
 
+# Lo que pidió cada paso, en su línea del resumen: para «otro igual pero…» (la misma herramienta y lo de aquel)
+ARGS_RESUMEN = ("prompt", "pedido", "idea", "producto", "titulo", "formato", "tipo", "genero", "estilo")
+
+
+def _lo_pedido(args) -> str:
+    """Esos argumentos, cortos. Sin los que parecen una ruta o un archivo (barras, «.mp4»; «RD$1.500» sí vale): lo que
+    dice el resumen da permiso a rutas en el pedido siguiente (de_antes), y la IA no puede ganárselo escribiéndola en
+    un prompt. Ni los que parecen un dato sensible: el resumen se guarda en la conversación (datos/director.json)."""
+    if not isinstance(args, dict):
+        return ""
+    # Se revisa ya con los espacios juntados, que es lo que se guarda: «4111  1111…» con dos espacios no parecía tarjeta
+    valores = {k: " ".join(args[k].split()) for k in ARGS_RESUMEN if isinstance(args.get(k), str)}
+    partes = [f"{k} «{ia.recortar(v, 100)}»" for k, v in valores.items()
+              if v and not re.search(r"[\\/]|\.\d?[A-Za-z]\w{1,3}\b", v) and not memoria.sensible(v)]
+    return f" ({'; '.join(partes)})" if partes else ""
+
+
 def _linea_hecha(paso: dict) -> str:
     """Una línea del resumen. El nombre, solo si es de verdad una herramienta: lo escribe la IA, y lo que dice el resumen
     da permiso a rutas en el pedido siguiente (de_antes)."""
     nombre = paso["herramienta"] if paso["herramienta"] in herramientas.TODAS else "una herramienta que no existe"
     archivos = _archivos(paso["resultado"])
+    # Los archivos delante de lo pedido: si la línea se corta, se pierde lo pedido, nunca la ruta
     return (f"{'Falló' if paso['resultado'].startswith('ERROR') else 'Hecho'}: {nombre}{_voz_elegida(paso)}"
-            + (f" → {', '.join(archivos)}" if archivos else ""))
+            + (f" → {', '.join(archivos)}" if archivos else "") + _lo_pedido(paso.get("argumentos")))
 
 
 def _de_serie(args: dict) -> str:
@@ -836,8 +882,7 @@ def dirigir(pedido: str, historial=(), aviso=lambda texto, f: None, al_usar=lamb
         pedido += f"\n\nArchivos que te doy: {json.dumps(faltan, ensure_ascii=False)}"
     historial = [m for m in historial or () if isinstance(m, dict) and isinstance(m.get("texto"), str)
                  and m.get("rol") in ("usuario", "director")]
-    recuerdos = ("\n".join(f"- {d}: {'; '.join(lista)}" for d, lista in memoria.cargar().items() if lista)
-                 + memoria.de_marca() + memoria.recientes()).strip()
+    recuerdos = memoria.recuerdos()
     estado = estado_estudio(modelo_video)
     texto_ia = claves.para("texto") or {}
     # Sin clave, la IA gratis: no admite las instrucciones enteras (_compacto). Con Claude, siempre las mismas en cada
@@ -899,8 +944,9 @@ def dirigir(pedido: str, historial=(), aviso=lambda texto, f: None, al_usar=lamb
                         error=ia.recortar(texto_de_error(e), 300))
             break
         # Sin Markdown (también lo de una IA que no pasó por texto_json) y sin partir palabras: ni el chat recibe
-        # textos gigantes
-        nombre, mensaje = r["herramienta"].strip(), ia.recortar(ia.sin_markdown(r["mensaje"]), 600)
+        # textos gigantes. Sin herramienta, el mensaje es la respuesta entera (un texto que pidió, una explicación)
+        nombre = r["herramienta"].strip()
+        mensaje = ia.recortar(ia.sin_markdown(r["mensaje"]), 600 if nombre else MAX_RESPUESTA)
         if not nombre:
             break
         if n == MAX_PASOS:  # quería seguir: se para aquí y lo dice

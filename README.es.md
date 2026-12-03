@@ -131,7 +131,7 @@ muestra el comando exacto para copiar.
 | `recordar_preferencia` | Guarda una preferencia duradera para los próximos trabajos |
 | `listar_series` | Lista las series animadas (solo lee) |
 | `listar_proyectos` | Lista tus proyectos (solo lee) |
-| `listar_opciones` | Lista formatos, voces y servicios de IA conectados, sin mostrar las claves (solo lee) |
+| `listar_opciones` | Lista formatos, voces y servicios de IA conectados, sin mostrar las claves, y la memoria del estudio: tus preferencias guardadas, tu marca (sin el logo) y tus últimos trabajos (solo lee) |
 
 </details>
 

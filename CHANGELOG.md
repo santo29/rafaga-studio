@@ -2,35 +2,40 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
-## Unreleased
+## 1.3.0 (2026-12-03)
 
 ### Changed
 
-- The AI Director knows it has memory between sessions and says what it remembers: your saved preferences, your
-  brand and your last works. Before, when nothing was saved, it was not told about its memory at all and could
-  answer that it had none. Its last works now include songs and ads (with a product), next to the last videos with
-  their request (designs and series still do not appear there). Works whose title can come from someone else
-  (shorts, separated or recorded songs, music videos) stay out.
-- With the free AI, which only accepts short requests, the memory is shortened to 600 characters. When even that does
-  not fit, it goes out before any example and the Director is told so, and where you can see it. Before, it
-  disappeared without a word.
-- With the free AI, when the Director's instructions do not fit, its examples go out one at a time, the least useful
-  first. Before, going over the limit by a few characters removed all of them, and "a cartoon of a firefighter dog
-  for TikTok" could end up in Design instead of Cartoons. In three runs with the free AI and no keys, that request
-  went to Cartoons, and "another one like that but about volcanoes" became the same kind of video about volcanoes,
-  all three times.
+- The AI Director is always told that it has memory between sessions and what it keeps: your saved preferences,
+  your brand and your last works. Before, when nothing was saved, it was not told about its memory at all and could
+  answer that it had none. With a text AI key it sees that memory whole and can say what it remembers. Its last
+  works now include songs and ads (with a product), next to the last videos with their request (designs and series
+  still do not appear there). Works whose title can come from someone else (shorts, separated or recorded songs,
+  music videos, ads without a product) stay out.
+- With the free AI without a key, which only accepts short requests, the memory is still shortened to 600
+  characters, and the Director sees it only while it is short (about 300 characters). When it does not fit, which
+  happens soon once a brand or a couple of works are saved, it now goes out before any example and the Director is
+  told so, and where you can see it. Before, it disappeared without a word.
+- With the free AI without a key, when the Director's instructions do not fit, its examples go out one at a time,
+  the least useful first. Before, going over the limit by a few characters removed all of them, and "make me a
+  cartoon of a firefighter dog for TikTok" could end up in Design instead of Cartoons. In three runs with the free AI,
+  no keys and nothing saved in the memory, that request went to Cartoons, and "make me another one like that but
+  about volcanoes", after asking for a video of three facts about the sea, became the same kind of video about
+  volcanoes, all three times.
 - An AI agent connected by MCP is told that the studio has memory and reads it with `listar_opciones`, which now
   includes it (your saved preferences, your brand without the logo and your last works). Before, it only saw the
   saved preferences of one department, when it saved a new one. Titles and requests of your works that look like
-  they contain a key, a password or a card number are left out of the memory. The memory is not sent at the start of every session, because Ráfaga is
-  connected for every folder and chat, and Ráfaga Guardia's lock also blocks reading it.
-- "Another one like that but…" keeps the previous job's tool and request and changes only the new part. Each step
+  they contain a key, a password or a card number are left out of the memory. The memory is not sent at the start
+  of every session, because Ráfaga is connected for every folder and chat, and Ráfaga Guardia's lock also blocks
+  reading it.
+- The Director is told that "another one like that but…" means keeping the previous job's tool and request and
+  changing only the new part. Each step
   of the Director's summary now notes what it was asked (topic, format, type), after the files it made and without
   anything that looks like a file path, a key, a password or a card number. Each summary line is shortened on its
   own, so a long first step no longer hides the file of the second.
 - When the Director answers a question or writes a text for you without using a tool, its answer can be up to 2,000
   characters (before: 600). Your next request sees that last answer whole, so you can ask for changes to it, and
-  voice mode reads it to the end without cutting a word.
+  voice mode reads up to 2,000 characters of it without cutting a word.
 - The "New chat" button explains that saved preferences and your projects stay. The "Studio memory" window
   says that the Director also uses your brand and your last works, which are not deleted there.
 - The privacy notice now covers these changes, so the app shows it again.

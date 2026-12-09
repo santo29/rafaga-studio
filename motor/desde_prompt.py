@@ -983,15 +983,20 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
     finally:
         if adelantadas:  # si algo falló, las que aún no empezaron no se piden
             adelantadas.parar()
-        # Los clips que ya iban a Modal siguen y se pagan igual: se espera a que acaben y queden en su archivo, y un
-        # nuevo intento los encuentra (_ya_animada) en vez de pagarlos otra vez. Con a_la_vez 1, clip pide el clip
-        # al llamarlo: nunca se llama aquí
-        for *_, clip in en_cola if a_la_vez > 1 else ():
-            if callable(clip):
-                try:
-                    clip()
-                except Exception:  # noqa: BLE001  el error que importa es el que paró el video
-                    pass
+        # Los clips que ya iban a Modal siguen y se pagan igual: se espera a que acaben y queden en su archivo (al
+        # rehacer un capítulo en la misma carpeta, _ya_animada los usa en vez de pagarlos otra vez). Con a_la_vez 1,
+        # clip pide el clip al llamarlo: nunca se llama aquí
+        esperan = [clip for *_, clip in en_cola if callable(clip)] if a_la_vez > 1 else []
+        if esperan:
+            try:  # que la barra no se quede callada mientras tanto
+                aviso(t("Esperando los clips que ya se habían pedido a Modal…"), desde)
+            except Exception:  # noqa: BLE001  el error que importa es el que paró el video
+                pass
+        for clip in esperan:
+            try:
+                clip()
+            except Exception:  # noqa: BLE001  el error que importa es el que paró el video
+                pass
     if quietas and notas is not None:  # el porqué de cada una ya está en su nota; si no hay, que no pase callado
         notas.append(t("Sin movimiento real en {n} de {total} escenas: van con su imagen y un zoom suave.",
                        n=quietas, total=n))

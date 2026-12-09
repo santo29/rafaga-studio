@@ -17,10 +17,12 @@ _SENSIBLE = re.compile(
     r"cart[ãa]o de cr[eé]dito|carte bancaire|api[ _-]?key|\btoken|\bsecret|"
     r"\bmi clave\b|\bclaves? (?:de|del|api|secreta)\b|\biban\b|cuenta bancaria|n[uú]mero de cuenta|seguro social",
     re.IGNORECASE)
-# Lo mismo sin «secreto», «mi clave» ni «la clave de…», que en un cuento son parte de la historia
-_SENSIBLE_CUENTO = re.compile(_SENSIBLE.pattern.replace(r"|\bsecret|\bmi clave\b|\bclaves? (?:de|del|api|secreta)\b|",
-                                                        r"|\bclaves? api\b|"), re.IGNORECASE)
-assert _SENSIBLE_CUENTO.pattern != _SENSIBLE.pattern
+# En un cuento «el secreto del faro» o «la clave del enigma» son la historia; con una cifra cerca («la clave de mi
+# tarjeta es 4821», «clave secreta: faro77», «mon code secret est 4821») son un dato privado (pasó en la revisión)
+_CUENTO = _SENSIBLE.pattern.replace(r"|\bsecret|", "|").replace(r"\bclaves? (?:de|del|api|secreta)\b", r"\bclaves? api\b")
+assert r"\bsecret|" not in _CUENTO and "secreta)" not in _CUENTO  # que los dos cambios se apliquen
+_SENSIBLE_CUENTO = re.compile(_CUENTO + r"|\b(?:claves?|secret\w*|c[oó]digos?|codes?)\b(?:\W+\w+){0,4}?\s*"
+                              r"(?:\b(?:es|est|is|era|é)\b|[:=])\s*(?:\d{3,}|[^\s\d]+\d|\d+[^\W\d])", re.IGNORECASE)
 # 13 a 19 cifras seguidas, con espacios, puntos o guiones: tarjeta o cuenta (un teléfono tiene menos). Cuatro años
 # seguidos (2023 2024 2025 2026) no son una tarjeta: ninguna empieza por 19 ni por 20
 _TARJETA = re.compile(r"(?<!\d)(?!(?:(?:19|20)\d\d[ .,-]*){4})(?:\d[ .-]?){13,19}")
@@ -125,17 +127,25 @@ def _dato(valor, estricto: bool = True) -> str:
 
 # ---------- Mini series: lo que ya pasó, para que la IA siga capítulo a capítulo ----------
 
-# Lo que pide seguir una serie (en español, inglés, francés y portugués): capítulo, episodio, secuela, continuar,
-# «parte 2» o mini serie. «Sigue», «serie», «temporada», «continuo» o «a continuación», no: «para mis seguidores»,
-# «una serie de consejos» o «música continua» no piden ningún capítulo. «Cap» solo con su número: «Cap Cana» es un lugar
+# Lo que pide seguir una serie (ver CONTRATO en pruebas/mini_serie.py): capítulo, episodio, secuela, continuar,
+# «parte 2» o mini serie. «Sigue», «serie», «temporada», «continuo», «música continua» o «a continuación», no: «para mis
+# seguidores» o «una serie de consejos» no piden ningún capítulo. «Cap» solo con su número: «Cap Cana» es un lugar
 _CAPITULO = r"(?:capitulos?|cap(?=\s*\d)|episodios?|episodes?|chapters?|chapitres?)"
 _MINI = r"mini ?s?series?"  # mini serie, miniseries, minissérie
 _PARTE = r"(?:parte|part|partie)"
-_SIGUE = re.compile(rf"\b(?:{_CAPITULO}|secuela|sequel|continuar|(?<!\ba )continuacion|continua|continue|continuation|"
-                    rf"continuer|continuacao|{_MINI}|{_PARTE} \d+|(?:segunda|tercera|cuarta|quinta) parte)\b")
-# Otro capítulo sin número («el siguiente capítulo», «next episode»)
+_SIGUE = re.compile(rf"\b(?:{_CAPITULO}|secuela|sequel|continuar|(?<!\ba )continuacion|continua\s+(?:con|el|la|los|las|"
+                    rf"mi|tu|su)|continue|continuation|continuer|continuacao|{_MINI}|{_PARTE} \d+|"
+                    r"(?:segunda|tercera|cuarta|quinta) parte)\b")
+# Otro capítulo sin número («el siguiente capítulo», «next episode»); con número manda el número («otro capítulo 2»)
 _PROXIMO = re.compile(rf"\b(?:siguiente|proximo|nuevo|otro|next|new|another|prochain|nouveau|seguinte|novo|outro)\s+"
-                      rf"{_CAPITULO}\b|\b{_CAPITULO}\s+(?:siguiente|seguinte|suivant)\b")
+                      rf"{_CAPITULO}\b(?!\s+(?:(?:numero|no|n|number)\s+)?\d)|\b{_CAPITULO}\s+(?:siguiente|seguinte|"
+                      r"suivant)\b|\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|make|now)\s+"
+                      r"(?:el|the)\s+(?:siguiente|proximo|que sigue|next)\b")  # «quedó genial, ahora haz el siguiente»
+# Empieza una mini serie: nunca se pega a una guardada («empieza una mini serie del faro embrujado» o «haz una mini
+# serie del faro» no son «El Faro»; «sigue mi mini serie El Faro», sí)
+_EMPIEZA = re.compile(rf"\b(?:empieza|empezar|empecemos|comienza|comenzar|inicia|iniciar|start|begin)\b(?:\s+\w+){{0,3}}?"
+                      rf"\s+{_MINI}\b|\b(?:una|une|uma|nueva|new|nouvelle|nova)\s+{_MINI}\b|\ba\s+mini ?series?\b")
+# (en portugués «a minissérie» es «la minissérie»: no empieza nada)
 _ORDINALES = {"primer": 1, "primero": 1, "primera": 1, "segundo": 2, "segunda": 2, "tercer": 3, "tercero": 3,
               "tercera": 3, "cuarto": 4, "cuarta": 4, "quinto": 5, "quinta": 5, "sexto": 6, "sexta": 6, "septimo": 7,
               "septima": 7, "octavo": 8, "octava": 8, "noveno": 9, "novena": 9, "decimo": 10, "decima": 10,
@@ -195,22 +205,24 @@ def _numero_pedido(norma: str) -> int | None:
 
 
 def _sueltos(norma: str) -> set[int]:
-    """Los números con su artículo, sin la palabra capítulo: «el 2 quedó genial, ahora haz el 3», «haz el segundo»."""
+    """Lo que se manda hacer sin la palabra capítulo: «el 2 quedó genial, ahora haz el 3», «now make the third». Solo
+    tras un verbo de hacer: «que el tercer personaje sea un lobo» o «para el 25 de diciembre» no lo son."""
     palabras = "|".join(_NUMEROS)
-    return {int(x) if x.isdigit() else _NUMEROS[x]
-            for x in re.findall(rf"\b(?:el|the|le|o)\s+(\d{{1,3}}|{palabras})\b{_DURACION}", norma)}
+    return {int(x) if x.isdigit() else _NUMEROS[x] for x in re.findall(
+        rf"\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|make|now)\s+(?:el|the)\s+"
+        rf"(\d{{1,3}}|{palabras})\b{_DURACION}", norma)}
 
 
-def _nombra(clave: str, norma: str) -> bool:
-    """Si el pedido nombra la serie. Un nombre de una palabra, solo pegado a capítulo, serie o parte («capítulo 2 de
-    El Faro», «mi mini serie El Faro», «El Faro capítulo 3»): «una mini serie sobre un faro embrujado» o «El guardián
-    del faro» son otra (pasó en la revisión: tapaban el capítulo 1 de «El Faro»)."""
-    if " " in clave:
+def _nombra(clave: str, norma: str, estricto: bool = False) -> bool:
+    """Si el pedido nombra la serie. Un nombre de una palabra (o cualquiera, estricto), solo pegado a capítulo, serie o
+    parte («capítulo 2 de El Faro», «capitulo numero 2 del faro», «mi mini serie El Faro», «El Faro capítulo 3»): «una
+    mini serie sobre un faro embrujado» o «El guardián del faro» son otra (pasó en la revisión: tapaban «El Faro»)."""
+    if " " in clave and not estricto:
         return f" {clave} " in f" {norma} "
-    junto = (rf"(?:{_CAPITULO}|{_PARTE})(?:\s+(?:\d{{1,3}}|{'|'.join(_NUMEROS)}))?|{_MINI}|serie|series|secuela|sequel|"
-             r"continua|continuar|continue")
-    return bool(re.search(rf"\b(?:{junto})\s+(?:(?:de|del|of|du|do|da|des)\s+)?"
-                          rf"(?:(?:el|la|los|las|the|le|les|l|o|a|os|as)\s+)?{clave}\b|\b{clave}\s+{_CAPITULO}\b", norma))
+    junto = (rf"(?:{_CAPITULO}|{_PARTE})(?:\s+(?:(?:numero|no|n|number)\s+)?(?:\d{{1,3}}|{'|'.join(_NUMEROS)}))?|"
+             rf"{_MINI}|serie|series|secuela|sequel|continua|continuar|continuacion|continue|continuation")
+    return bool(re.search(rf"\b(?:{junto})\s+(?:(?:de|del|of|du|do|da|des)\s+)?(?:(?:el|la|los|las|the|le|les|l|o|a|os|"
+                          rf"as)\s+)?{clave}\b|\b{clave}\s+(?:{_CAPITULO}|{_PARTE}\s+\d)", norma))
 
 
 def _guion(proyecto: dict) -> dict:
@@ -243,8 +255,14 @@ def capitulos(pedido: str) -> dict | None:
         return None
     pedido_n, proximo = _numero_pedido(norma), bool(_PROXIMO.search(norma))
     nueva = {"serie": "", "numero": 1, "historia": "", "narrado": False}
-    # Sin la marca de capítulo, «Café dominicano: del campo a tu taza» era una serie y su narración viajaba a la IA
-    # (pasó en la revisión); el capítulo 1 del dueño, «El Señor del Bosque: la leyenda…», cuenta por su capítulo 2
+    mini = re.search(rf"\b{_MINI}\b", norma)
+    if _EMPIEZA.search(norma) and (pedido_n or 1) == 1:
+        return nueva
+    # Una serie: los videos con su nombre al principio del título. Con la marca de capítulo (su serie guardada o la
+    # palabra capítulo en el título) basta nombrarla; sin ella, «Café dominicano: del campo a tu taza» no es una serie
+    # (pasó en la revisión: su narración viajaba a la IA), salvo que se pida con el nombre pegado y su número o
+    # «mi mini serie»: «capitulo numero 2 del senor del bosque», cuando el capítulo 1 del dueño, sin marca, era lo
+    # único guardado
     series, marcadas = {}, set()  # clave → (nombre, sus videos del más viejo al más nuevo)
     for p in reversed(proyectos()):
         guardada = nombre_serie(p.get("serie"))
@@ -252,23 +270,29 @@ def capitulos(pedido: str) -> dict | None:
             series.setdefault(_clave_serie(nombre), (nombre, []))[1].append(p)
             if guardada or re.search(rf"\b{_CAPITULO}\b", _norma(p.get("titulo"))):
                 marcadas.add(_clave_serie(nombre))
-    elegida = max((c for c in marcadas if _nombra(c, norma)), key=len, default=None)
+    elegida = (max((c for c in marcadas if _nombra(c, norma)), key=len, default=None)
+               or max((c for c in series if ((pedido_n or 0) > 1 or (mini and pedido_n is None))
+                       and _nombra(c, norma, estricto=True)), key=len, default=None))
     if elegida is None:
-        mini = re.search(rf"\b{_MINI}\b", norma)
-        if pedido_n == 1 or (mini and not pedido_n and not proximo):
-            return nueva
+        if (pedido_n == 1 and (mini or re.search(r"\bseries?\b", norma))) or (mini and not pedido_n and not proximo):
+            return nueva  # «el capítulo 1 de Cien años de soledad», sin serie, es un video suelto
         return {**nueva, "numero": pedido_n} if mini else None  # «un nuevo capítulo para el café», sin aviso
     serie, videos = series[elegida]
-    hechos = {}  # número → el video más nuevo de ese capítulo (si se rehízo, cuenta el último)
-    for i, p in enumerate(videos, 1):
+    hechos, sin_numero = {}, []  # número → el video más nuevo de ese capítulo (si se rehízo, cuenta el último)
+    for p in videos:
         guardado = p.get("capitulo")  # proyecto.json lo puede tocar cualquiera: solo de 1 a 999
         if not (isinstance(guardado, int) and not isinstance(guardado, bool) and 0 < guardado < 1000):
-            guardado = _numero_pedido(_norma(p.get("titulo"))) or i  # el que dice su título («…, capítulo 2: …»)
-        hechos[guardado] = p
-    mas = [x for x in _sueltos(norma) if x > (pedido_n or 0)]
-    if pedido_n in hechos and (mas or proximo):  # nombra el último que hizo: «el 2 quedó genial, ahora haz el 3»
-        pedido_n = max(mas) if mas else max(hechos) + 1
-    elif pedido_n == 1:  # el 1 no sigue a nada: «empieza El guardián del faro, capítulo 1» no es de «El Faro»
+            guardado = _numero_pedido(_norma(p.get("titulo")))  # el que dice su título («…, capítulo 2: …»)
+        if guardado:
+            hechos[guardado] = p
+        elif not hechos:  # sin número, cuenta por su orden solo antes del primer capítulo numerado: «Samaná: 5 playas»,
+            sin_numero.append(p)  # guardado después, no es el capítulo 3 de «Samaná»
+    primero = min(hechos, default=len(sin_numero) + 1)  # antes del 2 cabe uno: si se rehízo, el último
+    for i, p in enumerate(sin_numero[max(0, len(sin_numero) - primero + 1):], 1):
+        hechos[i] = p
+    if pedido_n in hechos and (proximo or max(hechos) + 1 in _sueltos(norma)):  # «el 2 quedó genial, ahora haz el 3»
+        pedido_n = max(hechos) + 1
+    elif pedido_n == 1:  # el 1 no sigue a nada: «haz El guardián del faro, capítulo 1» no es de «El Faro»
         return nueva
     numero = pedido_n or max(hechos) + 1
     antes = sorted((n for n in hechos if n < numero), reverse=True)  # del más nuevo al más viejo

@@ -1821,5 +1821,6 @@
  "Última revisión: {hora}": "Dernière vérification : {hora}",
  "… y más avisos ({n}), todos en la carpeta del proyecto.": "… et d'autres avertissements ({n}), tous dans le dossier du projet.",
  "… y más eventos antiguos ({n}).": "… et d'autres événements plus anciens ({n}).",
- "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 Vidéo animée par IA : les personnages parlent avec leur propre voix ({proveedor}, payant : jusqu'à environ {costo} par scène de 8 s)"
+ "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 Vidéo animée par IA : les personnages parlent avec leur propre voix ({proveedor}, payant : jusqu'à environ {costo} par scène de 8 s)",
+ "Esperando los clips que ya se habían pedido a Modal…": "Attente des clips déjà demandés à Modal…"
 }

@@ -196,6 +196,8 @@ assert r["serie"] == "O Senhor da Floresta" and r["numero"] == 2 and "Pedro plan
 r = memoria.capitulos("chapitre 2 du Seigneur de la Forêt")
 assert r["serie"] == "Le Seigneur de la Forêt" and "Pierre a planté" in r["historia"], r
 assert memoria.capitulos("uma minissérie sobre um farol")["numero"] == 1
+r = memoria.capitulos("continua a minissérie O Senhor da Floresta")  # «a» es «la»: no empieza otra
+assert r["serie"] == "O Senhor da Floresta" and r["numero"] == 2, r
 # El siguiente de una mini serie que no encuentra: sin número (generar lo avisa y hace un video suelto)
 assert memoria.capitulos("haz el siguiente capítulo de mi mini serie")["numero"] is None
 # El número de su título manda sobre el orden en que se guardaron
@@ -259,4 +261,84 @@ try:
     assert perdido["serie"] == "Los Tres Gatos" and perdido["capitulo"] == 4, perdido
 finally:
     ia.texto_json, ia.repasar, desde_prompt.montar = reales
+
+# CONTRATO (lo que la tercera revisión pidió poner por escrito). Sigue una serie guardada el pedido que la nombra
+# como empieza su título (un nombre de una palabra, pegado a capítulo, mini serie o continuación) y dice:
+#   «capítulo N», «capitulo numero N», «episodio N», «tercer capítulo», «chapter N», «<serie> parte N» → el N
+#   «el siguiente capítulo», «next episode», «la continuación de», «mi mini serie <serie>»          → el que sigue
+#   «el capítulo N quedó genial, ahora haz el N+1 / el siguiente / el que sigue»                    → el que sigue
+# Una serie sin la marca de capítulo (ni su serie guardada ni la palabra capítulo en el título) solo con el nombre
+# pegado y un número mayor que 1 o «mi mini serie». «Empieza / una / nueva mini serie» y el capítulo 1 de una mini
+# serie empiezan una nueva. Fuera de esto (por ejemplo «la suite du…», «haz el siguiente» sin nombrar uno hecho), un
+# video suelto o el aviso de generar. Y siempre, para cualquier pedido: la historia es solo de videos de esa serie,
+# el número es el que pide el pedido, el que sigue al último o el 1, y una serie nueva no lleva historia.
+shorts.PROYECTOS = tmp / "rejilla"
+guardar("20261203-010000-video", "El Señor del Bosque: la leyenda", ["Tomás entró al bosque."])  # sin marca
+guardar("20261203-020000-video", "El Faro, capítulo 1: la luz", ["La luz se apagó."], serie="El Faro", capitulo=1)
+guardar("20261203-030000-video", "El Faro, capítulo 2: la barca", ["Llegó una barca."], serie="El Faro", capitulo=2)
+guardar("20261203-040000-video", "El Faro: 5 datos de Montecristi", ["Montecristi tiene un faro viejo."])  # suelto
+guardar("20261203-050000-video", "Café dominicano: del campo a tu taza", ["El café crece en la montaña."])
+guardar("20261203-060000-video", "La Cueva: el comienzo", ["Primer intento."])  # rehecho: cuenta el último
+guardar("20261203-061000-video", "La Cueva: el comienzo otra vez", ["Segundo intento."])
+guardar("20261203-062000-video", "La Cueva, capítulo 2: el eco", ["El eco respondió."])
+guardar("20261203-063000-video", "La Cueva: 3 datos curiosos", ["Tres datos de la cueva."])  # después: suelto
+guardar("20261203-070000-video", "Las Ballenas de Samaná, capítulo 1: el viaje", ["Las ballenas llegaron."])
+h = memoria.capitulos("capítulo 3 de La Cueva")["historia"]
+assert "Segundo intento" in h and "Primer intento" not in h and "Tres datos" not in h and "El eco" in h, h
+CONTRATO = {  # pedido → (serie, número) que debe salir; None: ningún capítulo
+    "capítulo 3 de El Faro": ("El Faro", 3),
+    "puede continual con el capitulo numero 3 del faro": ("El Faro", 3),
+    "capítulo No. 3 de El Faro": ("El Faro", 3),
+    "El Faro capítulo 3": ("El Faro", 3),
+    "El Faro parte 3": ("El Faro", 3),
+    "el tercer capítulo de El Faro": ("El Faro", 3),
+    "chapter 3 of El Faro": ("El Faro", 3),
+    "el siguiente capítulo de El Faro": ("El Faro", 3),
+    "la continuación de El Faro": ("El Faro", 3),
+    "sigue mi mini serie El Faro": ("El Faro", 3),
+    "next episode of El Faro": ("El Faro", 3),
+    "El capítulo 2 de El Faro quedó genial, ahora haz el 3": ("El Faro", 3),
+    "El capítulo 2 de El Faro quedó genial, ahora haz el siguiente": ("El Faro", 3),
+    "Ya hicimos el capítulo 2 de El Faro, ahora haz el 3 para el 25 de diciembre": ("El Faro", 3),
+    "rehaz el capítulo 2 de El Faro, que el tercer personaje sea un lobo": ("El Faro", 2),
+    "rehaz el capítulo 2 de El Faro con 2 o 3 personajes": ("El Faro", 2),
+    "hazme otro capítulo 2 de El Faro, el anterior no me gustó": ("El Faro", 2),
+    "capítulo 7 de El Faro": ("El Faro", 7),
+    "capitulo numero 2 del senor del bosque": ("El Señor del Bosque", 2),
+    "el capítulo 2 de mi mini serie El Señor del Bosque": ("El Señor del Bosque", 2),
+    "sigue mi mini serie El Señor del Bosque": ("El Señor del Bosque", 2),
+    "empieza una mini serie del faro embrujado de Montecristi": ("", 1),
+    "haz una mini serie del faro embrujado": ("", 1),
+    "start a mini series about El Faro lighthouse": ("", 1),
+    "make a mini series of El Faro on the moon": ("", 1),
+    "el capítulo 1 de mi mini serie Los Delfines": ("", 1),
+    "un tráiler de El Faro con música continua": None,
+    "un tráiler de Las Ballenas de Samaná con música continua": None,
+    "el capítulo 2 de El guardián del faro": None,  # «faro» suelto no es «El Faro»
+    "el capítulo 1 de El Faro": ("", 1),  # el 1 no sigue a nada: la IA le pone el título de la serie
+    "un video de El Faro para mis seguidores": None,
+    "un nuevo capítulo para el café dominicano": None,
+    "el capítulo 2 de un curso sobre café dominicano": None,  # sin marca, el nombre tiene que ir pegado
+    "haz un video que resuma el capítulo 1 de Cien años de soledad": None,
+    "un video del señor del bosque para niños": None,
+    "un nuevo capítulo del Señor del Bosque": None,  # sin marca y sin número: límite conocido, video suelto
+    "la suite du Seigneur de la Forêt": None,  # límite conocido: «suite» no está («une suite d'hôtel»)
+}
+for pedido, esperado in CONTRATO.items():
+    r = memoria.capitulos(pedido)
+    assert (r and (r["serie"], r["numero"])) == (esperado or None), (pedido, r)
+    if r:  # la historia: solo de esa serie; una nueva, sin historia
+        titulos = [x.split("«")[1].split("»")[0] for x in r["historia"].split("\n") if x.startswith("- Capítulo")]
+        assert all(memoria._clave_serie(memoria.nombre_serie(x)) == memoria._clave_serie(r["serie"]) for x in titulos)
+        assert "Montecristi" not in r["historia"] and "café" not in r["historia"], (pedido, r)
+        assert r["serie"] or (not r["historia"] and not r["narrado"]), (pedido, r)
+
+# Una clave con su valor en la narración de un capítulo no viaja; en un cuento, la clave o el secreto sí
+for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave secreta: faro77",
+              "mon code secret est 4821", "La clave era 0927 y nadie lo supo"):
+    assert memoria._dato(frase, False) == "", frase
+for frase in ("Tomás guardó el secreto: 3 llaves y un mapa", "El código 2 del capitán", "secretos del bosque, capítulo 3",
+              "La clave del enigma eran 7 puertas"):
+    assert memoria._dato(frase, False) == frase, frase
+assert memoria.nombre_serie("Secretos del Bosque, capítulo 1: la cueva") == "Secretos del Bosque"
 print("Pruebas de mini series pasadas.")

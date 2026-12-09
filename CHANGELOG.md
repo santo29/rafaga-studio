@@ -14,15 +14,22 @@ All notable changes to Ráfaga Studio are documented in this file.
   waiting: around US$0.25 more of your Modal credit for a video of 8 scenes. Each clip still costs less than the
   US$0.35 the studio counts for it, so the monthly limit still keeps you inside the free credit. If Modal fails, the
   clips already on their way (up to three) still count in that limit, where before only one did, and the ones that
-  arrive are used. If the video fails halfway for another reason, it first waits for the clips already started (up
-  to two, a minute or two): they count too, and trying again uses them instead of paying for them again. The video AI chosen for that job (for example "No animation") also holds for the clips made at the same
-  time. With Kling or Seedance chosen to animate scenes, without Modal first in line, and in music videos, scenes are
+  arrive are used. If the video fails halfway for another reason, it first waits for the clips already sent to Modal
+  (up to two), and the progress bar says so; how long depends on Modal. They count in that limit too. Only redoing a
+  chapter in Series, which works in the same folder, uses them instead of asking for them again: in Create with AI,
+  the Director and Ads, trying again makes a new video and asks Modal for its clips again. The video AI chosen for
+  that job (for example "No animation") also holds for the clips made at the same time. With Kling or Seedance chosen to animate scenes, without Modal first in line, and in music videos, scenes are
   still animated one at a time.
 - A chapter of a mini series made in Create with AI now follows the story. The request has to name the series the
-  way its title begins and say chapter, episode, sequel, continue, "part 2" or mini series (these words in Spanish,
-  English, French or Portuguese): "chapter 3 of El Señor del Bosque". A series is a group of your videos whose title
-  begins with that name, as long as one of them was saved as a chapter (its title says chapter, or it was made with
-  this version). The script AI then gets the titles of the earlier chapters and what was narrated in each (without a
+  way its title begins and say chapter, episode, sequel, continue, "part 2" or mini series (in Spanish or English;
+  in French and Portuguese the tests cover "chapitre", "capítulo" and "minissérie", not the French "suite"): "chapter
+  3 of El Señor del Bosque". A series is a group of your videos whose title begins with that name, as long as one of
+  them was saved as a chapter (its title says chapter, or it was made with this version). A video made before this
+  version whose title does not say chapter, like chapter 1 of "El Señor del Bosque", counts when the request puts
+  the name right after a chapter number above 1 ("chapter 2 of El Señor del Bosque") or says "my mini series El
+  Señor del Bosque"; "a new chapter of El Señor del Bosque" alone does not find it. A video with the series' name
+  saved after its first numbered chapter that does not say chapter ("Samaná: 5 beaches") is not counted as one, and
+  if chapter 1 was made twice before chapter 2, the newer one counts. The script AI then gets the titles of the earlier chapters and what was narrated in each (without a
   voice, the text on screen), in order, and how the last one looked (its visual style and the description of its
   scenes). It is told to continue from there without repeating or contradicting it and to keep the same names and
   looks. Before, it only saw the title and the start of the request of your last works, and chapter 2 of "El Señor
@@ -30,12 +37,16 @@ All notable changes to Ráfaga Studio are documented in this file.
   chapter just before goes whole or, if it is long, shortened; in a long series the oldest chapters may arrive with
   their title only, or only as a count. Words like "followers", "part of my campaign", "a series of tips", "next
   script" or "Cap Cana" do not turn a video into a chapter, and a video titled "Name: …" is not a series by itself.
-- The chapter number is the one the request names ("chapter 3", "the third episode"); "the next chapter" or "chapter
-  2 turned out great, now make the 3" gives the one after the last; "three chapters" and "a 30 second episode" are
-  not numbers of a chapter. A one-word series name ("El Faro") only counts next to the word chapter or series
-  ("chapter 2 of El Faro", "my mini series El Faro"), so "a mini series about a haunted lighthouse" stays new.
+- The chapter number is the one the request names ("chapter 3", "the third episode", "chapter number 3"); "the next
+  chapter" or "chapter 2 turned out great, now make the 3" (or "now make the next one") gives the one after the
+  last; "three chapters", "a 30 second episode", a date ("for December 25"), "the third character" and "2 or 3
+  characters" are not numbers of a chapter, and "another chapter 2" is chapter 2 again. A one-word series name ("El
+  Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of El Faro", "El Faro part
+  2", "my mini series El Faro"). A request that starts one ("start a mini series…", "a mini series about…", "a new
+  mini series…") always makes a new series, even when its name contains one you have.
 - Each chapter is saved with its series and its number. Chapter 1 of a new mini series (when the request says "mini
-  series" or "chapter 1") gets a title that starts with the name of the series, so that chapter 2 finds it. If a
+  series", or "chapter 1" next to the word series) gets a title that starts with the name of the series, so that
+  chapter 2 finds it; "chapter 1 of One Hundred Years of Solitude" is an ordinary video. If a
   request that says "mini series" asks for a later chapter and its earlier chapters are not found, a note says so;
   without the words "mini series" ("chapter 4 of the Bible") it is an ordinary video, with no note. A note says the
   AI received what happened only when at least one earlier chapter's narration went with it.
@@ -44,6 +55,8 @@ All notable changes to Ráfaga Studio are documented in this file.
 - An AI agent connected by MCP that writes its own script is told to read the earlier chapters' `guion.json` first.
 - Privacy notice, version 14: for a chapter of a mini series, the script AI also gets the titles of the earlier
   chapters of that series, what was narrated in them and how the last one looked (about 5,000 characters at most).
+  A line of a narration that gives a PIN, password, card or account number, or a key or code with its value ("my
+  key is Perro2024"), stays out; a story's "secret" or "the key to the riddle" goes.
 
 ## 1.3.0 (2026-12-03)
 

@@ -47,14 +47,14 @@ def animar(img, prompt, formato, segundos, destino, pago):
 
 
 def montar(nombre, orden_video, pago=None, escenas=7):
-    medida.update(ahora=0, maximo=0, pedidos=[], en_principal=[], tareas=[])
+    medida.update(ahora=0, maximo=0, pedidos=[], en_principal=[], tareas=[], avisos=[])
     notas = []
     guion = {"estilo_visual": "s", "escenas": [{"narracion": f"Escena {i}.", "imagen": f"plano {i}"}
                                                for i in range(escenas)]}
     (tmp / nombre).mkdir()
     nubes.orden = (lambda uso: orden_video) if orden_video else reales[-1]  # None: el de verdad
     inicio = time.monotonic()
-    desde_prompt.montar(guion, tmp / nombre, "9:16", "es-DO-EmilioNeural", lambda *a: None,
+    desde_prompt.montar(guion, tmp / nombre, "9:16", "es-DO-EmilioNeural", lambda texto, *a: medida["avisos"].append(texto),
                         crear_imagen=lambda p, w, h, d: d.write_bytes(b"\x89PNG") and d,
                         notas=notas if not pago else None, pago=pago)
     return partes_unidas[-1], notas, time.monotonic() - inicio
@@ -77,6 +77,7 @@ try:
     assert [p.name for p in partes] == [f"video_final_escena_{i:02d}.mp4" for i in range(7)], partes
     assert set(medida["tareas"]) == {"Crear con IA"}, medida["tareas"]  # la actividad sabe de qué tarea es cada clip
     assert not notas, notas
+    assert not any("Esperando los clips" in a for a in medida["avisos"]), medida["avisos"]
 
     # Un clip que falla: lo que ya estaba pedido sigue (y se usa), pero no se pide ninguno más
     FALLA.add(1)
@@ -90,8 +91,9 @@ try:
     assert not any("El resto va con zoom suave" in n for n in notas), notas
     assert any("Sin movimiento real en 4 de 7 escenas" in n for n in notas), notas
 
-    # Si el video se para a mitad, se espera a los clips que ya iban a Modal: quedan en su archivo y un nuevo intento
-    # los encuentra (_ya_animada) en vez de pagarlos otra vez (pasó en la revisión: seguían sueltos en sus hilos)
+    # Si el video se para a mitad, se espera a los clips que ya iban a Modal, con un aviso en la barra: quedan en su
+    # archivo (pasó en la revisión: seguían sueltos en sus hilos). Que un nuevo intento en la misma carpeta los use
+    # (_ya_animada, al rehacer un capítulo) no se prueba aquí
     def rota(clip, audio, f, palabras, escena, **k):
         if escena.name.endswith("_01.mp4"):
             raise RuntimeError("ffmpeg roto")
@@ -106,6 +108,7 @@ try:
         video.escena_de_clip = falsa
     assert medida["ahora"] == 0 and sorted(medida["pedidos"]) == [0, 1, 2, 3], medida
     assert all((tmp / "roto" / f"video_final_clip_ia_{i:02d}.mp4").is_file() for i in (2, 3))
+    assert "Esperando los clips que ya se habían pedido a Modal…" in medida["avisos"], medida["avisos"]
 
     # Fallan todos los que iban a la vez: una sola nota, y ninguno más se pide
     FALLA.update({0, 1, 2})

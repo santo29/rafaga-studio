@@ -2,6 +2,94 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
+## 1.4.0 (2026-12-09)
+
+### Changed
+
+- "New conversation" with the Director no longer deletes the conversation you leave: it is kept whole, with
+  keys and card numbers masked, in `datos/conversaciones/` on your PC, and the messages beyond the last 100
+  go there too instead of being forgotten. If it can't be saved there, the conversation stays on screen and
+  the studio says why. There is no screen yet to open old conversations inside the app.
+- Your Modal cloud now animates up to three scenes of a video at the same time, while the voices and images of the
+  next scenes are made. Before, each scene waited for the one before it: in two videos of 8 scenes made on
+  2026-12-08, each scene took about 95 seconds in Modal, about 12 of the 15 minutes of each video. With three at a
+  time that part should take about a third as long, but this has only been checked with a simulated Modal in the
+  tests, not yet with a real video. Each extra Modal GPU pays its own start-up (about 40 s) and its last minute of
+  waiting: around US$0.25 more of your Modal credit for a video of 8 scenes. Each clip still costs less than the
+  US$0.35 the studio counts for it, so the monthly limit still keeps you inside the free credit. If Modal fails, the
+  clips already on their way (up to three) still count in that limit, where before only one did, and the ones that
+  arrive are used. If the video fails halfway for another reason, it first waits for the clips already sent to Modal
+  (up to two), and the progress bar says so; how long depends on Modal. They count in that limit too. Only redoing a
+  chapter in Series, which works in the same folder, uses them instead of asking for them again: in Create with AI,
+  the Director and Ads, trying again makes a new video and asks Modal for its clips again. The video AI chosen for
+  that job (for example "No animation") also holds for the clips made at the same time. With Kling or Seedance
+  chosen to animate scenes, without Modal first in line, and in music videos, scenes are still animated one at a
+  time.
+- A chapter of a mini series made in Create with AI now follows the story. The request has to name the series the
+  way its title begins and say chapter, episode, sequel, continue, "part 2" or mini series (in Spanish or English;
+  in French and Portuguese the tests cover "chapitre", "capítulo" and "minissérie", not the French "suite"):
+  "chapter 3 of El Señor del Bosque". A series is a group of your videos whose title begins with that name, as long
+  as one of them was saved as a chapter (its title says chapter, or it was made with this version). A video made
+  before this version whose title does not say chapter, like chapter 1 of "El Señor del Bosque", counts when the
+  request puts the name right after a chapter number above 1 ("chapter 2 of El Señor del Bosque") or says "my mini
+  series El Señor del Bosque"; "a new chapter of El Señor del Bosque" alone does not find it. A video with the
+  series' name saved after its first numbered chapter that does not say chapter ("Samaná: 5 beaches") is not counted
+  as one, nor is one where the word chapter is not right after the name or at the start ("El Faro: trailer of
+  chapter 3"); if chapter 1 was made twice before chapter 2, the newer one counts. When the request names one series
+  next to the word chapter and mentions the name of another of your series elsewhere ("chapter 3 of El Faro for my
+  family", with a series called "Mi Familia"), the one next to the word chapter is followed. The script AI then gets
+  the titles of the earlier chapters and what was narrated in each (without a voice, the text on screen), in order,
+  and how the last one looked (its visual style and the description of its scenes). It is told to continue from
+  there without repeating or contradicting it and to keep the same names and looks. Before, it only saw the title
+  and the start of the request of your last works, and chapter 2 of "El Señor del Bosque" said that nobody had seen
+  the guardian in a thousand years, when Tomás had met him in chapter 1. The chapter just before goes whole or, if
+  it is long, shortened; in a long series the oldest chapters may arrive with their title only, or only as a count.
+  Words like "followers", "part of my campaign", "a series of tips", "next script" or "Cap Cana" do not turn a video
+  into a chapter, and a video titled "Name: …" is not a series by itself.
+- The chapter number is the one the request names ("chapter 3", "the third episode", "chapter number 3"), also after
+  naming one already made ("chapter 2 turned out great, now make the 3", "dale con el 3", "dale con el 3ro", "ahora
+  haz el tercero en la playa"); "the next chapter", "now make the next one" or "dale con el siguiente" gives the one
+  after the last. A loose number past that one ("ahora haz el 5" when there are two chapters, "haz el 100 de
+  terror") also gives the next chapter. "Three chapters", "a 30 second episode", a date ("for December 25"), "the
+  third character" (in Spanish or English), "2 or 3 characters" and an amount ("dale el 100% de terror", "haz el 50%
+  de noche") are not numbers of a chapter, and "another chapter 2" is chapter 2 again. A request to redo one ("rehaz
+  el capítulo 2 de El Faro, haz el tercero con barba", "redo chapter 2 of El Faro") keeps the chapter it names. A
+  one-word series name ("El Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of
+  El Faro", "El Faro part 2", "my mini series El Faro"). A request that starts one with a verb ("start a mini
+  series…", "empieza una mini serie…") makes a new series, even when it mentions the next chapter or contains the
+  name of one you have; "a mini series about…" or "a new mini series…" also does, unless it says to continue one
+  ("continue my new mini series El Faro"). In such a request, "música continua", "a continuación", "un detective que
+  sigue la pista" or "secuela de mi película favorita" do not continue anything.
+- Each chapter is saved with its series and its number. Chapter 1 of a new mini series (when the request says "mini
+  series", or "chapter 1" next to the word series) gets a title that starts with the name of the series, so that
+  chapter 2 finds it; "chapter 1 of One Hundred Years of Solitude" is an ordinary video. If a request that says
+  "mini series" asks for a later chapter or to continue one ("continue my mini series The Lost Dog") and its
+  earlier chapters are not found, a note says so and the video is not saved as a chapter;
+  without the words "mini series" ("chapter 4 of the Bible") it is an ordinary video, with no note. A note says the
+  AI received what happened only when at least one earlier chapter's narration went with it.
+- The Director is told to send a chapter of a mini series made as a video to Create with AI. No test checks that
+  choice, and neither it nor the series memory has been tried with a real AI yet, only with a simulated one.
+- An AI agent connected by MCP that writes its own script is told to read the earlier chapters' `guion.json` first.
+- Privacy notice, version 14: for a chapter of a mini series, the script AI also gets the titles of the earlier
+  chapters of that series, what was narrated in them and how the last one looked (about 5,000 characters at most). A
+  line of a narration stays out when it gives a PIN or a password, a card, account or ID number, any other number of
+  8 digits or more, also written with spaces, dashes or parentheses ("(809) 555-1234"), a key or code with its
+  value, also with symbols ("my key is Perro2024", "Luna@2024", "use code 482190"), or the key of a wifi, an email
+  or a card, in any order ("El wifi de la casa tiene clave mariposa"). It also stays out when the key and its value
+  are split between scenes ("Mi PIN es." | "4821, y se fue."), in two or three pieces, with the period the studio
+  puts at the end of each line, or with the value in the next scene's text on screen. A story's "secreto" or "la
+  clave del enigma" goes, and so do dates ("12-05-2024"), ranges of years ("1939-1945") and figures with thousands
+  points ("126.000.000 de habitantes").
+- Known limits of the series memory, which this version ships with: the French "suite", "the sequel to El Faro", "el
+  capítulo siguiente de El Faro" and misspelled numbers ("capitulo tre") with a one-word name give an ordinary
+  video; so does "a new chapter of El Señor del Bosque" for a series saved before this version without the word
+  chapter. A key made only of letters ("the key is mariposa"), or one named more than four words after the word key
+  ("la clave de la caja fuerte del abuelo es 4821"), travels with the story; on the safe side, a line like "mi clave
+  del éxito: la paciencia" or "el código 1492 abrió la puerta" stays out. A one-word name also matches a longer
+  series that starts with it ("chapter 2 of El Faro del Norte" follows "El Faro"), and a request with the word
+  episode or chapter that mentions a saved series of several words anywhere ("an episode about my family", with a
+  series "Mi Familia") follows that series.
+
 ## 1.3.0 (2026-12-03)
 
 ### Changed

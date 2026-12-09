@@ -504,7 +504,8 @@
  "Emilio (Rep. Dominicana)": "Emilio (Spanish · Dominican Rep.)",
  "Emoji": "Emoji",
  "Emoji · {emoji}": "Emoji · {emoji}",
- "Empieza de cero: el Director olvida esta conversación. Tus gustos guardados («Memoria del estudio») y lo que hiciste («Mis proyectos») se quedan.": "Start from scratch: the Director forgets this conversation. Your saved preferences (“Studio memory”) and what you made (“My projects”) stay.",
+ "Empieza de cero. Esta conversación no se borra: queda guardada en tu historial (datos/conversaciones). Tus gustos («Memoria del estudio») y lo que hiciste («Mis proyectos») también se quedan.": "Start from scratch. This conversation isn't deleted: it stays saved in your history (datos/conversaciones). Your preferences (“Studio memory”) and what you made (“My projects”) stay too.",
+ "No se pudo guardar esta conversación en tu historial, así que sigue aquí: {causa}": "This conversation couldn't be saved to your history, so it stays here: {causa}",
  "Empieza en {n}…": "Starting in {n}…",
  "En Crear con IA ya hay un pedido escrito. ¿Cambiarlo por el de animar esta imagen?": "There is already a request written in Create with AI. Replace it with the one to animate this image?",
  "En la web del servicio, edita esta clave y dale el permiso que dice el detalle (o acceso completo); luego pulsa «Comprobar conexiones».": "On the service's website, edit this key and give it the permission named in the details (or full access); then press “Check connections”.",
@@ -791,6 +792,9 @@
  "La IA de video no respondió en la escena {n} ({causa}). El resto va con zoom suave.": "The video AI didn't respond on scene {n} ({causa}). The rest uses a gentle zoom.",
  "La IA diseñadora todavía no está instalada en esta versión de Ráfaga Studio.": "The AI designer isn't installed in this version of Ráfaga Studio yet.",
  "La IA entendió: {x}": "The AI understood: {x}",
+ "Es el capítulo {n} de «{serie}»: la IA recibió lo que pasó en los anteriores.": "This is chapter {n} of “{serie}”: the AI received what happened in the earlier ones.",
+ "Pediste otro capítulo de una mini serie, pero no encontré los anteriores entre tus videos: para que la IA siga la historia, nombra la serie como empieza su título.": "You asked for another chapter of a mini series, but I did not find the earlier ones among your videos: for the AI to follow the story, name the series the way its title begins.",
+ "La IA de video no respondió en la escena {n} ({causa}). Las escenas que aún no se le habían pedido van con zoom suave.": "The video AI didn't respond on scene {n} ({causa}). The scenes not yet sent to it use a gentle zoom.",
  "La IA está analizando los nichos…": "The AI is analyzing the niches…",
  "La IA está creando la serie y sus personajes…": "The AI is creating the series and its characters…",
  "La IA está creando las variantes del anuncio…": "The AI is creating the ad variants…",
@@ -1817,5 +1821,6 @@
  "Última revisión: {hora}": "Last check: {hora}",
  "… y más avisos ({n}), todos en la carpeta del proyecto.": "… and more warnings ({n}), all in the project folder.",
  "… y más eventos antiguos ({n}).": "… and more older events ({n}).",
- "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 AI-animated video: characters speak with their own voice ({proveedor}, paid: up to about {costo} per 8 s scene)"
+ "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 AI-animated video: characters speak with their own voice ({proveedor}, paid: up to about {costo} per 8 s scene)",
+ "Esperando los clips que ya se habían pedido a Modal…": "Waiting for the clips already sent to Modal…"
 }

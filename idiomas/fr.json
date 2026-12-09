@@ -504,7 +504,8 @@
  "Emilio (Rep. Dominicana)": "Emilio (espagnol · Rép. dominicaine)",
  "Emoji": "Emoji",
  "Emoji · {emoji}": "Emoji · {emoji}",
- "Empieza de cero: el Director olvida esta conversación. Tus gustos guardados («Memoria del estudio») y lo que hiciste («Mis proyectos») se quedan.": "Repars de zéro : le Directeur oublie cette conversation. Tes goûts enregistrés (« Mémoire du studio ») et ce que tu as fait (« Mes projets ») restent.",
+ "Empieza de cero. Esta conversación no se borra: queda guardada en tu historial (datos/conversaciones). Tus gustos («Memoria del estudio») y lo que hiciste («Mis proyectos») también se quedan.": "Repars de zéro. Cette conversation n'est pas supprimée : elle reste enregistrée dans ton historique (datos/conversaciones). Tes goûts (« Mémoire du studio ») et ce que tu as fait (« Mes projets ») restent aussi.",
+ "No se pudo guardar esta conversación en tu historial, así que sigue aquí: {causa}": "Impossible d'enregistrer cette conversation dans ton historique, elle reste donc ici : {causa}",
  "Empieza en {n}…": "Début dans {n}…",
  "En Crear con IA ya hay un pedido escrito. ¿Cambiarlo por el de animar esta imagen?": "Il y a déjà une demande écrite dans Créer avec l'IA. La remplacer par celle pour animer cette image ?",
  "En la web del servicio, edita esta clave y dale el permiso que dice el detalle (o acceso completo); luego pulsa «Comprobar conexiones».": "Sur le site du service, modifie cette clé et donne-lui l'autorisation indiquée dans le détail (ou un accès complet) ; puis clique sur « Vérifier les connexions ».",
@@ -791,6 +792,9 @@
  "La IA de video no respondió en la escena {n} ({causa}). El resto va con zoom suave.": "L'IA vidéo n'a pas répondu à la scène {n} ({causa}). La suite utilise un zoom doux.",
  "La IA diseñadora todavía no está instalada en esta versión de Ráfaga Studio.": "L'IA designer n'est pas encore installée dans cette version de Ráfaga Studio.",
  "La IA entendió: {x}": "L'IA a compris : {x}",
+ "Es el capítulo {n} de «{serie}»: la IA recibió lo que pasó en los anteriores.": "C'est le chapitre {n} de « {serie} » : l'IA a reçu ce qui s'est passé dans les précédents.",
+ "Pediste otro capítulo de una mini serie, pero no encontré los anteriores entre tus videos: para que la IA siga la historia, nombra la serie como empieza su título.": "Tu as demandé un autre chapitre d'une mini-série, mais je n'ai pas trouvé les précédents parmi tes vidéos : pour que l'IA suive l'histoire, nomme la série comme commence son titre.",
+ "La IA de video no respondió en la escena {n} ({causa}). Las escenas que aún no se le habían pedido van con zoom suave.": "L'IA vidéo n'a pas répondu à la scène {n} ({causa}). Les scènes qui ne lui avaient pas encore été demandées utilisent un zoom doux.",
  "La IA está analizando los nichos…": "L'IA analyse les niches…",
  "La IA está creando la serie y sus personajes…": "L'IA crée la série et ses personnages…",
  "La IA está creando las variantes del anuncio…": "L'IA crée les variantes de la pub…",
@@ -1818,5 +1822,6 @@
  "Última revisión: {hora}": "Dernière vérification : {hora}",
  "… y más avisos ({n}), todos en la carpeta del proyecto.": "… et d'autres avertissements ({n}), tous dans le dossier du projet.",
  "… y más eventos antiguos ({n}).": "… et d'autres événements plus anciens ({n}).",
- "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 Vidéo animée par IA : les personnages parlent avec leur propre voix ({proveedor}, payant : jusqu'à environ {costo} par scène de 8 s)"
+ "🎬 Video animado con IA: los personajes hablan con su propia voz ({proveedor}, de pago: hasta unos {costo} por escena de 8 s)": "🎬 Vidéo animée par IA : les personnages parlent avec leur propre voix ({proveedor}, payant : jusqu'à environ {costo} par scène de 8 s)",
+ "Esperando los clips que ya se habían pedido a Modal…": "Attente des clips déjà demandés à Modal…"
 }

@@ -78,7 +78,7 @@ Reglas:
   · Una foto suya para moverla, animarla o hacerla video → crear_video con "imagen" y "solo_animar": true.
   · Dibujos animados (dibujo animado, caricatura, cartoon o serie con personajes) → crear_serie y, en este mismo
     pedido, crear_episodio con "serie_nombre" igual al "nombre" que devuelve. Estilo "Cartoon 2D" si no dijo otro;
-    formato 9:16 si es para TikTok, Reels o Shorts.
+    formato 9:16 si es para TikTok, Reels o Shorts. Capítulo de mini serie en video → crear_video.
   · video (narrado, publicitario, de un personaje que habla, de una receta…) → crear_video, con "imagen" si dio
     una foto para él y "musica" si dio una canción o pista para el fondo. Canción o pista → crear_cancion. Nichos,
     tendencias o ideas virales → investigar_nichos.

@@ -17,21 +17,31 @@ _SENSIBLE = re.compile(
     r"cart[ãa]o de cr[eé]dito|carte bancaire|api[ _-]?key|\btoken|\bsecret|"
     r"\bmi clave\b|\bclaves? (?:de|del|api|secreta)\b|\biban\b|cuenta bancaria|n[uú]mero de cuenta|seguro social",
     re.IGNORECASE)
-# En un cuento «el secreto del faro», «la clave del enigma» o «Mi clave del éxito» son la historia; una clave o un
-# código con su valor («la clave de mi tarjeta es 4821», «my key is Perro2024», «usa el código 482190»), o un número
-# largo (una cuenta, una cédula, un teléfono), no (pasó en las revisiones)
-_CUENTO = (_SENSIBLE.pattern.replace(r"|\bsecret|", "|").replace(r"\bmi clave\b|", "")
-           .replace(r"\bclaves? (?:de|del|api|secreta)\b", r"\bclaves? api\b"))
-assert r"\bsecret|" not in _CUENTO and "mi clave" not in _CUENTO and "secreta)" not in _CUENTO  # que se apliquen
-_VALOR = r"(?:\d(?:[ .-]?\d){3,}|[^\W\d_]+\d|\d+[^\W\d_])"  # 4821, 4 8 2 1, Perro2024, 77faro; no «100 pasos»
-_SENSIBLE_CUENTO = re.compile(
-    _CUENTO + r"|\bnip\b|passcode|contrace[ñn]a|(?<![\d.-])\d(?:[.-]?\d){7,}(?!\d)"
-    r"|\b(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?)\b(?:[ ]+\w+){0,4}?[ ]*"
-    rf"(?:\b(?:es|era|fue|son|est|is|was|é)\b|[:=])[ ]*(?:\b(?:la|el|the|le|a|o)[ ]+)?{_VALOR}"
-    rf"|\b(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?)[ ]+(?!(?:19|20)\d\d\b){_VALOR}"
-    r"|\b(?:claves?|c[oó]digos?|keys?|cl[eé]s?|chaves?)[ ]+(?:\w+[ ]+){0,2}(?:wi-?fi|correo|e-?mail|banco|cajero|"
-    r"tarjeta|cuenta|celular|tel[eé]fono|instagram|facebook|whatsapp|bank|card|account|phone)\b",  # sin valor también
-    re.IGNORECASE)  # (con valor antes que sin él: _cruza mira hasta dónde llega)
+# Narraciones de una serie: en un cuento «el secreto del faro» o «la clave del enigma» son la historia; una clave, un
+# código o un secreto con su valor («la clave de mi tarjeta es 4821», «my key is Luna@2024», «usa el código 482190»),
+# la clave de un wifi o un correo, o un número largo (una cuenta, una cédula, un teléfono), no. Tapar de más solo quita
+# esa línea de lo que recuerda la IA; nunca menos que antes de la cuarta revisión (pruebas/mini_serie.py lo comprueba)
+_CUENTO = _SENSIBLE.pattern.replace(r"|\bsecret|", "|").replace(r"\bclaves? (?:de|del|api|secreta)\b", r"\bclaves? api\b")
+assert r"\bsecret|" not in _CUENTO and "secreta)" not in _CUENTO  # que los dos cambios se apliquen
+# 4821, 4 8 2 1, Perro2024, Luna@2024, casa.1990, 77faro; no «100 monedas» ni «5G»
+_VALOR = r"(?:\d(?:[ .-]?\d){3,}|(?=\S{4})[^\s\d]*[^\W\d_][^\s\d]*\d|(?=\S{4})\d+[^\s\d]*[^\W\d_])"
+_LLAVE = (r"(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?|secret\w*|n[uú]meros? secretos?|c[eé]dula|"
+          r"contra[sc]e[ñn]as?|passwords?|passcodes?|pins?|nip|senhas?|mots? de passe)")
+_SITIO = r"(?:wi-?fi|correo|e-?mail|gmail|hotmail|instagram|facebook|whatsapp|tiktok|netflix|cajero|tarjeta|card)"
+# Un número de 8 cifras o más (cuenta, cédula, teléfono), con espacios, puntos, guiones o paréntesis; no una fecha
+# (12-05-2024), un rango de años (1939-1945) ni una cifra con puntos de miles (126.000.000 de habitantes)
+_LARGO = (r"(?<![\d.,-])\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))(?!\d{4} ?[-–] ?\d{4}(?![.-]?\d))"
+          r"(?!\d{1,3}(?:[.,]\d{3})+(?![.,]?\d))\d(?:[ .)-]{0,2}\d){7,}(?!\d)")
+# Lo que puede quedar partido entre escenas (llega hasta el valor): aparte, para que «PIN» o «mi clave» sueltos no se
+# coman la coincidencia que sigue hasta el valor («Mi PIN es.» | «4821»)
+_PARTIDO = re.compile(
+    _LARGO + rf"|\b{_LLAVE}\b(?:\W+\w+){{0,4}}?\W*(?:\b(?:es|era|eran|fue|son|est|[ée]tait|is|was|é|foi|eram)\b|[:=])\W*"
+    rf"(?:\b(?:la|el|the|le|a|o)\s+)?{_VALOR}"
+    rf"|\b{_LLAVE}\s+(?!(?:19|20)\d\d\b){_VALOR}"
+    rf"|\b(?:claves?|c[oó]digos?|keys?|cl[eé]s?|chaves?|passwords?|senhas?)\s+(?:\w+\s+){{0,2}}{_SITIO}\b"
+    rf"|\b{_SITIO}\b(?:\W+\w+){{0,4}}?\W+(?:claves?|keys?|passwords?|c[oó]digos?|cl[eé]s?|chaves?|senhas?)\b",
+    re.IGNORECASE)
+_SENSIBLE_CUENTO = re.compile(_CUENTO + r"|\bnip\b|passcode|contrace[ñn]a|" + _PARTIDO.pattern, re.IGNORECASE)
 # 13 a 19 cifras seguidas, con espacios, puntos o guiones: tarjeta o cuenta (un teléfono tiene menos). Cuatro años
 # seguidos (2023 2024 2025 2026) no son una tarjeta: ninguna empieza por 19 ni por 20
 _TARJETA = re.compile(r"(?<!\d)(?!(?:(?:19|20)\d\d[ .,-]*){4})(?:\d[ .-]?){13,19}")
@@ -123,23 +133,51 @@ def recientes(n: int = 3) -> str:
             + "\n".join(lista)) if lista else ""
 
 
+def _linea(valor) -> str:
+    """Un texto guardado, en una línea y sin lo invisible que parte una cifra («48\u200b21»); "" si no es texto."""
+    if not isinstance(valor, str):
+        return ""
+    return unicodedata.normalize("NFC", " ".join(re.sub(r"[\u00ad\u200b-\u200d\u2060\ufeff]", "", valor).split()))
+
+
 def _dato(valor, estricto: bool = True) -> str:
     """Un título, un pedido o una narración guardados, en una línea; "" si llevan una tarjeta o una clave: eso no viaja
     a la IA. estricto=False, para los guiones de una serie: «el secreto del bosque» o «la clave del enigma» son parte
     del cuento; una contraseña, un PIN o un número de cuenta, no (la narración puede ser la que escribió el usuario)."""
-    valor = unicodedata.normalize("NFC", " ".join(valor.split())) if isinstance(valor, str) else ""  # «ñ» pegada
+    valor = _linea(valor)  # NFC: la «ñ» en dos piezas, también
     secreto = sensible(valor) if estricto else bool(_SENSIBLE_CUENTO.search(valor) or _TARJETA.search(valor)
                                                      or _TOKEN.search(valor)
                                                      or any(claves.candidatos(p) for p in valor.split()))
     return "" if secreto else valor
 
 
-def _cruza(a: str, b: str) -> bool:
-    """Si un dato privado empieza en una escena y sigue en la siguiente: «…la clave del cajero es» | «4821, y se fue»
-    (pasó en la revisión: cada trozo pasaba el filtro y en la historia quedaban juntos)."""
-    a, b = (unicodedata.normalize("NFC", x) for x in (a, b))
-    return any(m.start() < len(a) < m.end() for patron in (_SENSIBLE_CUENTO, _TARJETA, _TOKEN)
-               for m in patron.finditer(f"{a} {b}"))
+def _titulo(valor) -> str:
+    """Un título, para sacar de él el nombre de su serie: solo se tapa lo que es un dato sin duda (una tarjeta, una
+    clave larga, una de tus claves). Con el filtro de las narraciones, «El Código del Banco» o «La Era de Trujillo,
+    capítulo 1: 1930-1961» perdían la serie entera (pasó en la revisión); el título que va a la IA sí pasa ese filtro."""
+    valor = _linea(valor)
+    return "" if (_TARJETA.search(valor) or _TOKEN.search(valor)
+                  or any(claves.candidatos(p) for p in valor.split())) else valor
+
+
+def _escenas_que_viajan(escenas: list[dict]) -> list[str]:
+    """Lo que se contó en cada escena ("" si no viaja: sin voz, la pantalla). Un dato privado partido entre escenas
+    («Y la clave» | «del candado» | «era 4821») las saca todas, y la escena que sigue a una tapada que no acaba su
+    frase también: su valor puede ir ahí («La clave del wifi de la casa de la abuela era» | «Luna2024»). Pasó en las
+    revisiones: cada trozo pasaba el filtro."""
+    a_medias = lambda x: x and not _dato(x, False) and not re.search(r"[.!?…][\"'»”)\]]*$", x)  # noqa: E731
+    crudos = [(_linea(e.get("narracion")), _linea(e.get("texto_pantalla"))) for e in escenas]
+    textos = [_dato(n, False) or _dato(p, False) for n, p in crudos]
+    fuera = {i + 1 for i, (n, p) in enumerate(crudos) if a_medias(n) or a_medias(p)}
+    for lista in ([n or p for n, p in crudos], textos):  # lo que dice cada escena y lo que viajaría
+        tramos, desde = [], 0
+        for x in lista:
+            tramos.append((desde, desde + len(x)))
+            desde += len(x) + 1
+        junto = " ".join(lista)
+        for m in (m for patron in (_PARTIDO, _TARJETA, _TOKEN) for m in patron.finditer(junto)):
+            fuera |= {i for i, (a, b) in enumerate(tramos) if a < m.end() and m.start() < b}
+    return ["" if i in fuera else x for i, x in enumerate(textos)]
 
 
 # ---------- Mini series: lo que ya pasó, para que la IA siga capítulo a capítulo ----------
@@ -156,16 +194,22 @@ _SIGUE = re.compile(rf"\b(?:{_CAPITULO}|secuela|sequel|continuar|(?<!\ba )contin
 # Otro capítulo sin número («el siguiente capítulo», «next episode»); con número manda el número («otro capítulo 2»)
 _PROXIMO = re.compile(rf"\b(?:siguiente|proximo|nuevo|otro|next|new|another|prochain|nouveau|seguinte|novo|outro)\s+"
                       rf"{_CAPITULO}\b(?!\s+(?:(?:numero|no|n|number)\s+)?\d)|\b{_CAPITULO}\s+(?:siguiente|seguinte|"
-                      r"suivant)\b|\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|make|now)\s+"
+                      r"suivant)\b|\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|dale con|dale|"
+                      r"make|now)\s+"
                       r"(?:el|the)\s+(?:siguiente|proximo|que sigue|next)\b")  # «quedó genial, ahora haz el siguiente»
 # Empieza una mini serie: nunca se pega a una guardada («empieza una mini serie del faro embrujado» o «haz una mini
-# serie del faro» no son «El Faro»; «sigue mi mini serie El Faro», sí)
+# serie del faro» no son «El Faro»). Con el verbo, siempre («empieza una mini serie… y en el próximo capítulo aparece un
+# barco»); «una / nueva mini serie», salvo que pida seguir («sigue mi nueva mini serie El Faro»)
 _EMPIEZA = re.compile(rf"\b(?:empieza|empezar|empecemos|comienza|comenzar|inicia|iniciar|start|begin)\b(?:\s+\w+){{0,3}}?"
-                      rf"\s+{_MINI}\b|\b(?:una|une|uma|nueva|new|nouvelle|nova)\s+{_MINI}\b|\ba\s+mini ?series?\b")
+                      rf"\s+{_MINI}\b")
+_UNA_NUEVA = re.compile(rf"\b(?:una|une|uma|nueva|new|nouvelle|nova)\s+{_MINI}\b|\ba\s+mini ?series?\b")
 # (en portugués «a minissérie» es «la minissérie»: no empieza nada)
 # Pide seguir sin decir capítulo: si no encuentra la serie, generar lo avisa en vez de empezar una nueva
-_CONTINUA = re.compile(r"\b(?:sigue (?:con|mi|tu|su|el|la)|seguir con|continua|continuar|continuacion|continue|"
-                       r"continuation|secuela|sequel)\b")
+# (con las guardas de _SIGUE: «música continua», «a continuación» o «un detective que sigue la pista» no siguen nada, y
+# «una nueva mini serie, secuela de mi película favorita» empieza una)
+_CONTINUA = re.compile(r"\b(?:sigue (?:con|mi|tu|su)|seguir con|continua\s+(?:con|el|la|los|las|mi|tu|su)|continuar|"
+                       r"(?<!\ba )continuacion|continue\s+(?:my|the|with|your|our|it)|continuation)\b")  # no «que continúe»
+_REHAZ = re.compile(r"\b(?:rehaz|rehazme|rehacer|rehagamos|redo|remake|otra vez|de nuevo|again)\b")
 _ORDINALES = {"primer": 1, "primero": 1, "primera": 1, "segundo": 2, "segunda": 2, "tercer": 3, "tercero": 3,
               "tercera": 3, "cuarto": 4, "cuarta": 4, "quinto": 5, "quinta": 5, "sexto": 6, "sexta": 6, "septimo": 7,
               "septima": 7, "octavo": 8, "octava": 8, "noveno": 9, "novena": 9, "decimo": 10, "decima": 10,
@@ -196,7 +240,7 @@ def nombre_serie(titulo) -> str:
     """La serie de un título: lo de antes de «:», «,», «(», « - » o de la palabra capítulo («El Señor del Bosque,
     capítulo 2: …», «El Señor del Bosque. Capítulo 1»), o lo de después en «Capítulo 1: El Señor del Bosque». "" si
     queda muy corto, o más largo que NOMBRE: eso ya no es un nombre."""
-    titulo = _dato(titulo, estricto=False)
+    titulo = _titulo(titulo)
     if m := re.match(r"\s*(?:cap[ií]tulo|epis[oó]dio|episode|chapter|chapitre|parte|part)\s+\w+\s*[:.\-–—]\s*(.+)",
                      titulo, re.I):  # «Capítulo 1: El Señor del Bosque»
         titulo = m[1]
@@ -229,11 +273,16 @@ def _sueltos(norma: str) -> set[int]:
     tras un verbo de hacer: «que el tercer personaje sea un lobo» o «para el 25 de diciembre» no lo son, y un ordinal
     solo suelto: «make the third character a wolf» tampoco (pasó en la revisión)."""
     palabras = "|".join(_NUMEROS)
-    suelto = (r"(?=\s*$|\s+(?:y|e|and|por|para|please|porfa|que|con|ya|de|del|of|one|uno|ahora|now|el|la|the|"
-              rf"{_CAPITULO})\b)")
-    return {int(x) if x.isdigit() else _NUMEROS[x] for x in re.findall(
-        rf"\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|dale con|dale|make|now)\s+(?:el|the)\s+"
-        rf"(\d{{1,3}}\b{_DURACION}|(?:{palabras})\b{suelto})", norma)}
+    # Detrás, una palabra que no es un nombre (artículo, preposición, «gracias», «mañana»…): «el tercer personaje» o
+    # «el 100 de terror» no son un capítulo; «el tercero en la playa» o «el segundo sobre la tormenta», sí
+    suelto = (r"(?=\s*$|\s+(?:y|e|o|u|pero|por|para|porfa|porfavor|plis|pls|please|que|con|sin|en|sobre|a|al|de|del|"
+              r"desde|hasta|entre|pa|pal|ya|ahora|hoy|manana|luego|despues|tambien|igual|igualito|asi|bien|rapido|gracias|"
+              r"mismo|pues|mas|muy|tan|si|no|el|la|los|las|lo|un|una|mi|tu|su|uno|and|or|but|for|thanks|thank|with|"
+              rf"without|in|on|at|of|about|to|from|now|today|tomorrow|then|too|also|the|an|my|your|one|{_CAPITULO})\b)")
+    return {int(re.match(r"\d+", x)[0]) if x[0].isdigit() else _NUMEROS[x] for x in re.findall(  # «3ro»: 3
+        rf"\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|dale con|dale|make|now)\s+"
+        rf"(?:(?:ahora|now)\s+)?(?:con\s+)?(?:el|the)\s+"
+        rf"(\d{{1,3}}(?:ro|do|er|to|mo|vo|no|st|nd|rd|th)?\b{_DURACION}{suelto}|(?:{palabras})\b{suelto})", norma)}
 
 
 def _nombra(clave: str, norma: str, estricto: bool = False) -> bool:
@@ -287,7 +336,7 @@ def capitulos(pedido: str) -> dict | None:
     pedido_n, proximo = _numero_pedido(norma), bool(_PROXIMO.search(norma))
     nueva = {"serie": "", "numero": 1, "historia": "", "narrado": False}
     mini, sigue = re.search(rf"\b{_MINI}\b", norma), bool(proximo or _CONTINUA.search(norma))
-    if _EMPIEZA.search(norma) and (pedido_n or 1) == 1 and not sigue:  # no «sigue mi nueva mini serie El Faro»
+    if (pedido_n or 1) == 1 and (_EMPIEZA.search(norma) or (_UNA_NUEVA.search(norma) and not sigue)):
         return nueva
     # Una serie: los videos con su nombre al principio del título. Con la marca de capítulo (su serie guardada o la
     # palabra capítulo en el título) basta nombrarla; sin ella, «Café dominicano: del campo a tu taza» no es una serie
@@ -325,7 +374,10 @@ def capitulos(pedido: str) -> dict | None:
     primero = min(hechos, default=len(sin_numero) + 1)  # antes del 2 cabe uno: si se rehízo, el último
     for i, p in enumerate(sin_numero[max(0, len(sin_numero) - primero + 1):], 1):
         hechos[i] = p
-    mas = [x for x in _sueltos(norma) if x > (pedido_n or 0)]  # «el 2 quedó genial, ahora haz el 3»: el 3
+    # «el 2 quedó genial, ahora haz el 3»: el 3. Solo hasta el que sigue al último: «dale el 100% de terror» no es el 100
+    # y al rehacer manda el nombrado: «rehaz el capítulo 2 de El Faro, haz el tercero con barba» es el 2
+    tope = max(hechos, default=0) + 1
+    mas = [] if _REHAZ.search(norma) else [x for x in _sueltos(norma) if (pedido_n or 0) < x <= tope]
     if pedido_n in hechos and (proximo or mas):
         pedido_n = min(mas) if mas else max(hechos) + 1
     elif pedido_n == 1:  # el 1 no sigue a nada: «haz El guardián del faro, capítulo 1» no es de «El Faro»
@@ -335,13 +387,7 @@ def capitulos(pedido: str) -> dict | None:
     lineas, queda, narrado = [], HISTORIA, False
     for k, n in enumerate(antes):
         escenas = [e for e in _guion(hechos[n]).get("escenas", []) if isinstance(e, dict)]
-        textos = [_dato(e.get("narracion"), False) or _dato(e.get("texto_pantalla"), False)  # sin voz, la pantalla
-                  for e in escenas]
-        crudos = [" ".join(str(e.get("narracion") or e.get("texto_pantalla") or "").split()) for e in escenas]
-        for i in range(len(crudos) - 1):  # una clave partida entre dos escenas: fuera las dos
-            if _cruza(crudos[i], crudos[i + 1]):
-                textos[i] = textos[i + 1] = ""
-        dicho = " ".join(filter(None, textos))
+        dicho = " ".join(filter(None, _escenas_que_viajan(escenas)))
         linea = f"- Capítulo {n}: «{recortar(_dato(hechos[n].get('titulo'), False), 120)}»"
         if len(linea) + 30 > queda:
             lineas.append(f"- (y {len(antes) - k} capítulos antes)")

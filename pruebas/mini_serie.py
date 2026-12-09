@@ -32,7 +32,8 @@ def guardar(carpeta: str, titulo: str, narraciones: list[str], imagen: str = "an
             fuera: Path | None = None, pantalla: str = "", **extra) -> None:
     sitio = (fuera or shorts.PROYECTOS) / carpeta
     sitio.mkdir(parents=True)
-    escenas = [{"narracion": x, "imagen": imagen, **({"texto_pantalla": pantalla} if pantalla else {})}
+    escenas = [x if isinstance(x, dict) else {"narracion": x, "imagen": imagen,
+                                              **({"texto_pantalla": pantalla} if pantalla else {})}
                for x in narraciones]
     (sitio / "guion.json").write_text(json.dumps({"titulo": titulo, "estilo_visual": "dark fairy tale, 3D animation",
                                                   "escenas": escenas}), encoding="utf-8")
@@ -338,6 +339,28 @@ CONTRATO = {  # pedido → (serie, número) que debe salir; None: ningún capít
     "un video del señor del bosque para niños": None,
     "un nuevo capítulo del Señor del Bosque": None,  # sin marca y sin número: límite conocido, video suelto
     "la suite du Seigneur de la Forêt": None,  # límite conocido: «suite» no está («une suite d'hôtel»)
+    # quinta revisión: un número suelto solo llega hasta el que sigue al último; un ordinal suelto, con cola
+    "rehaz el capítulo 2 de El Faro y dale el 100% de terror": ("El Faro", 2),
+    "el capítulo 2 de El Faro quedó genial, haz el siguiente capítulo y haz el 50% de noche": ("El Faro", 3),
+    "El capítulo 2 de El Faro quedó genial, ahora haz el tercero en la playa": ("El Faro", 3),
+    "el capítulo 2 de El Faro está listo, vamos con el tercero mañana": ("El Faro", 3),
+    "El capítulo 2 de El Faro quedó brutal, ahora haz el tercero, gracias": ("El Faro", 3),
+    "el capítulo 2 de El Faro quedó brutal, dale con el siguiente": ("El Faro", 3),
+    "empieza una mini serie del faro embrujado con música continua": ("", 1),
+    "haz una mini serie del faro embrujado con el guion que pongo a continuación: hola": ("", 1),
+    "una nueva mini serie que sigue la vida de un pescador de Samaná": ("", 1),
+    "empieza una mini serie sobre un detective que sigue la pista de un ladrón": ("", 1),
+    "una nueva mini serie, secuela de mi película favorita": ("", 1),
+    "rehaz el capítulo 2 de El Faro, haz el tercero con barba": ("El Faro", 2),  # rehacer: manda el nombrado
+    "redo chapter 2 of El Faro and make the third one a wolf": ("El Faro", 2),
+    "el capítulo 2 de El Faro quedó brutal, dale con el tercero pa mañana": ("El Faro", 3),
+    "el capítulo 2 de El Faro quedó brutal, dale con el 3ro": ("El Faro", 3),
+    "el capítulo 2 de El Faro quedó brutal, dale ahora con el 3": ("El Faro", 3),
+    "haz una mini serie del faro embrujado, que la historia continúe en cada episodio": ("", 1),
+    "empieza una mini serie del faro embrujado y en el próximo capítulo aparece un barco": ("", 1),
+    "el capítulo 2 de El Faro: haz el tercer personaje más alto": ("El Faro", 2),  # sin rehacer tampoco
+    "el capítulo 2 de El Faro, haz el 3 personajes más altos": ("El Faro", 2),
+    "El capítulo 1 de El Faro quedó genial, ahora haz el segundo sobre la tormenta": ("El Faro", 2),
 }
 for pedido, esperado in CONTRATO.items():
     r = memoria.capitulos(pedido)
@@ -356,18 +379,65 @@ for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave 
               "La clave del cajero es 4 8 2 1", "La clave del cajero fue la 4821", "Mi cédula es 001-1234567-8",
               "My account number is 9600123456", "Mi NIP es 4821", "Mi contraceña es Playa2026",
               "Mi contrasen\u0303a es Playa2026", "La clave del wifi es mariposa",  # la «ñ» en dos piezas (NFD)
-              "La clave de la tarjeta del Banco Popular es 4821"):
+              "La clave de la tarjeta del Banco Popular es 4821",
+              # nunca menos que antes de la cuarta revisión (d3d2ec6 las dejaba fuera)
+              "Mi clave es Luna@2024, no se la digas a nadie.", "La clave de mi Netflix es Santo#2024.",
+              "La clave es Luna@2024.", "La clave de la computadora es casa.1990", "Su secreto era 4821.",
+              "El número secreto de mi tarjeta es 4821.", "Mi clave: mariposa", "My key is Perro_2024.",
+              "Le code de la porte était 4821.", "O código do portão foi 4821.",
+              # 8 cifras o más con espacios o paréntesis: cédula, cuenta, teléfono
+              "Mi cédula es 001 1234567 8.", "My account number is 9600 1234 56.", "Llámame al (809) 555-1234.",
+              "Llámame al 809 555 1234.",
+              # la clave de un wifi o un correo, sin valor y en cualquier orden
+              "The wifi key is sunshine.", "El wifi de la casa tiene clave mariposa.", "Del wifi, la clave es mariposa.",
+              "Mi contraceña es mariposa", "My passcode is sunshine", "Mi NIP es mariposa",
+              "La clave de mi tarjeta es mariposa", "The email password is sunshine.",
+              "La clave de mi correo es girasol", "La clave es 48\u200b21."):  # (un espacio de ancho cero)
     assert memoria._dato(frase, False) == "", frase
 for frase in ("Tomás guardó el secreto: 3 llaves y un mapa", "El código 2 del capitán", "secretos del bosque, capítulo 3",
               "La clave del enigma eran 7 puertas", "El secreto del abuelo era 100 monedas de oro.",
-              "La clave del tesoro era 100 pasos al norte.", "Mi clave del éxito: la paciencia"):
+              "La clave del tesoro era 100 pasos al norte.",
+              # fechas, rangos de años y cifras con puntos de miles no son un número de cuenta
+              "Trujillo gobernó de 1930-1961.", "La Segunda Guerra Mundial (1939-1945) cambió todo.",
+              "Llegamos a Samaná el 12-05-2024.", "Día 3, 12.05.2024: Punta Cana.",
+              "México tiene 126.000.000 de habitantes.", "Hace 65.000.000 de años vivían los dinosaurios.",
+              "El Sol está a 150.000.000 de kilómetros.", "La clave del banco fue la confianza.",
+              "The key to the bank was trust.", "She hid the key in her phone case.", "La clave es el 5G.",
+              "The key is 3D printing."):
     assert memoria._dato(frase, False) == frase, frase
+# Límites conocidos, escritos en el CHANGELOG: si una de estas cambia, cambia también lo que dice
+for frase, viaja in (("The key is mariposa.", True), ("La clave de la caja fuerte del abuelo es 4821.", True),
+                     ("Mi clave del éxito: la paciencia", False), ("El código 1492 abrió la puerta.", False)):
+    assert (memoria._dato(frase, False) == frase) is viaja, frase
 for titulo in ("Secretos del Bosque, capítulo 1: la cueva", "El secreto de Colón, capítulo 1: 1492",
-               "Mi clave del éxito, capítulo 1: empezar", "Las claves del 2024, capítulo 1: enero"):
+               "Mi clave del éxito, capítulo 1: empezar", "Las claves del 2024, capítulo 1: enero",
+               # un título solo pierde su serie por un dato sin duda (tarjeta, clave larga): estos, no
+               "La Era de Trujillo, capítulo 1: 1930-1961", "Claves de Instagram, capítulo 1: tu perfil",
+               "El Código del Banco, capítulo 1: el robo", "Mi Contraseña Secreta, capítulo 1: la llegada"):
     assert memoria.nombre_serie(titulo) == titulo.split(",")[0], titulo
 # Una clave partida entre dos escenas tampoco: ni un trozo ni el otro
 guardar("20261203-100000-video", "Cuentos del banco, capítulo 1: el cajero",
         ["Tomás dijo que la clave del cajero es", "4821, y se fue.", "Lola abrió la puerta."])
 h = memoria.capitulos("capítulo 2 de Cuentos del banco")["historia"]
 assert "4821" not in h and "clave del cajero" not in h and "Lola abrió" in h, h
+# Ni partida en tres escenas, ni con el valor en la que sigue a una tapada a medias, ni en la pantalla que viaja
+for i, escenas in enumerate((["Y la clave", "del candado", "era 4821."],
+                             ["Mi contraseña es", "Playa2026, no la compartas."],
+                             ["Mi PIN es", "4821, y se fue."], ["The password is", "Sunshine2024, he said."],
+                             ["Mi PIN es.", "4821, y se fue."],  # con punto: la regla con valor lo ve
+                             ["Tomás dijo: mi clave es.", "4821, y se fue."],
+                             ["La clave del wifi de la casa de la abuela era", "Luna2024, y todos se rieron."],
+                             [{"narracion": "Al llegar, conéctate al wifi con la contraseña del hotel.",
+                               "texto_pantalla": "La clave es:"},
+                              {"narracion": "Playa2026, todo junto.", "texto_pantalla": "Playa2026"}],
+                             [{"narracion": "La clave del portón es"}, {"narracion": " ", "texto_pantalla": "4821"}])):
+    guardar(f"20261203-11{i:02}00-video", f"Partidas {i}, capítulo 1: la casa", [*escenas, "Lola abrió la puerta."])
+    r = memoria.capitulos(f"capítulo 2 de Partidas {i}")
+    assert r["serie"] == f"Partidas {i}" and r["narrado"], (i, r)
+    h = r["historia"].split("Se contó: ")[1].split("\n")[0]
+    assert h == "Lola abrió la puerta.", (i, h)  # solo lo que no toca el dato
+# Una serie con «contraseña» en el nombre se encuentra (el nombre no lleva un dato; su título no va a la historia)
+guardar("20261203-120000-video", "Mi Contraseña Secreta, capítulo 1: la llegada", ["Llegó Ana."])
+r = memoria.capitulos("capítulo 2 de Mi Contraseña Secreta")
+assert r["serie"] == "Mi Contraseña Secreta" and "Llegó Ana" in r["historia"], r
 print("Pruebas de mini series pasadas.")

@@ -42,15 +42,19 @@ All notable changes to Ráfaga Studio are documented in this file.
   it is long, shortened; in a long series the oldest chapters may arrive with their title only, or only as a count.
   Words like "followers", "part of my campaign", "a series of tips", "next script" or "Cap Cana" do not turn a video
   into a chapter, and a video titled "Name: …" is not a series by itself.
-- The chapter number is the one the request names ("chapter 3", "the third episode", "chapter number 3"), also
-  after naming one already made ("chapter 2 turned out great, now make the 3", "dale con el 3"); "the next chapter"
-  or "now make the next one" gives the one after the last; "three chapters", "a 30 second episode", a date ("for
-  December 25"), "the third character" (in Spanish or English) and "2 or 3 characters" are not numbers of a
-  chapter, and "another chapter 2" is chapter 2 again. A one-word series name ("El
-  Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of El Faro", "El Faro part
-  2", "my mini series El Faro"). A request that starts one ("start a mini series…", "a mini series about…", "a new
-  mini series…") makes a new series, even when its name contains one you have, unless it also says next or
-  continue ("continue my new mini series El Faro").
+- The chapter number is the one the request names ("chapter 3", "the third episode", "chapter number 3"), also after
+  naming one already made ("chapter 2 turned out great, now make the 3", "dale con el 3", "dale con el 3ro", "ahora
+  haz el tercero en la playa"); "the next chapter", "now make the next one" or "dale con el siguiente" gives the one
+  after the last. "Three chapters", "a 30 second episode", a date ("for December 25"), "the third character" (in
+  Spanish or English), "2 or 3 characters" and an amount ("dale el 100% de terror", "haz el 50% de noche") are not
+  numbers of a chapter, and "another chapter 2" is chapter 2 again. A request to redo one ("rehaz el capítulo 2 de
+  El Faro, haz el tercero con barba", "redo chapter 2 of El Faro") keeps the chapter it names. A one-word series
+  name ("El Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of El Faro", "El
+  Faro part 2", "my mini series El Faro"). A request that starts one with a verb ("start a mini series…", "empieza
+  una mini serie…") makes a new series, even when it mentions the next chapter or contains the name of one you have;
+  "a mini series about…" or "a new mini series…" also does, unless it says to continue one ("continue my new mini
+  series El Faro"). In such a request, "música continua", "a continuación", "un detective que sigue la pista" or
+  "secuela de mi película favorita" do not continue anything.
 - Each chapter is saved with its series and its number. Chapter 1 of a new mini series (when the request says "mini
   series", or "chapter 1" next to the word series) gets a title that starts with the name of the series, so that
   chapter 2 finds it; "chapter 1 of One Hundred Years of Solitude" is an ordinary video. If a request that says
@@ -62,19 +66,23 @@ All notable changes to Ráfaga Studio are documented in this file.
   choice, and neither it nor the series memory has been tried with a real AI yet, only with a simulated one.
 - An AI agent connected by MCP that writes its own script is told to read the earlier chapters' `guion.json` first.
 - Privacy notice, version 14: for a chapter of a mini series, the script AI also gets the titles of the earlier
-  chapters of that series, what was narrated in them and how the last one looked (about 5,000 characters at most).
-  A line of a narration that gives a PIN, a password, a card, account or ID number or any number of 8 digits or
-  more, a key or code with its value ("my key is Perro2024", "use code 482190") or the key of a wifi, email, bank
-  or card stays out, also when it is split between two scenes; a story's "secret" or "the key to the riddle" goes.
+  chapters of that series, what was narrated in them and how the last one looked (about 5,000 characters at most). A
+  line of a narration stays out when it gives a PIN or a password, a card, account or ID number, any other number of
+  8 digits or more, also written with spaces, dashes or parentheses ("(809) 555-1234"), a key or code with its
+  value, also with symbols ("my key is Perro2024", "Luna@2024", "use code 482190"), or the key of a wifi, an email
+  or a card, in any order ("El wifi de la casa tiene clave mariposa"). It also stays out when it is split between
+  scenes, in two or three pieces or with the value in the next scene's text on screen. A story's "secreto" or "la
+  clave del enigma" goes, and so do dates ("12-05-2024"), ranges of years ("1939-1945") and figures with thousands
+  points ("126.000.000 de habitantes").
 - Known limits of the series memory, which this version ships with: the French "suite", "the sequel to El Faro", "el
   capítulo siguiente de El Faro" and misspelled numbers ("capitulo tre") with a one-word name give an ordinary
   video; so does "a new chapter of El Señor del Bosque" for a series saved before this version without the word
   chapter. A key made only of letters ("the key is mariposa"), or one named more than four words after the word key
-  ("la clave de la caja fuerte del abuelo es 4821"), travels with the story. A series whose name contains
-  "contraseña", "Pin" or "Token" is never found. A one-word name also matches a longer series that starts with it
-  ("chapter 2 of El Faro del Norte" follows "El Faro"), and a request with the word episode or chapter that mentions
-  a saved series of several words anywhere ("an episode about my family", with a series "Mi Familia") follows that
-  series.
+  ("la clave de la caja fuerte del abuelo es 4821"), travels with the story; on the safe side, a line like "mi clave
+  del éxito: la paciencia" or "el código 1492 abrió la puerta" stays out. A one-word name also matches a longer
+  series that starts with it ("chapter 2 of El Faro del Norte" follows "El Faro"), and a request with the word
+  episode or chapter that mentions a saved series of several words anywhere ("an episode about my family", with a
+  series "Mi Familia") follows that series.
 
 ## 1.3.0 (2026-12-03)
 

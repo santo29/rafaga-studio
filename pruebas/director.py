@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import tempfile
 import threading
 from datetime import datetime
@@ -928,10 +929,40 @@ try:
         {"rol": "director", "texto": "Listo", "hechas": ["crear_diseno"], "resultados": [
             {"tipo": "imagen", "archivo": str(foto), "titulo": "Buena", "formato": "", "descripcion": "",
              "hashtags": []}]}]
-    # «Nueva conversación»: vuelve la portada y se borra lo guardado (lo hecho sigue en su carpeta)
+    # «Nueva conversación»: vuelve la portada y la de antes no se borra: pasa entera, con las claves tapadas, a su
+    # historial en datos/conversaciones/ (y lo hecho sigue en su carpeta)
+    inicio, antes = chat.inicio, [m["texto"] for m in chat.historial]
     chat.nueva_conversacion()
     assert chat.historial == [] and chat.chat.mensajes() == [] and chat.galeria.isVisible() and chat.vigia.isActive()
     assert not guardado.exists() and cartel.is_file()
+    historial = (guardado.parent / "conversaciones" / f"{inicio}.jsonl").read_text(encoding="utf-8")
+    assert [json.loads(l)["texto"] for l in historial.splitlines()] == list(map(pagina_director.tapar, antes))
+    assert clave not in historial and "1111 1111" not in historial and len(antes) >= 5
+    # Pasado MAX_GUARDADOS, los de antes salen de director.json pero no se pierden: van al historial de la misma
+    # conversación, que sigue llamándose igual al abrir la app otra vez
+    maximo = pagina_director.MAX_GUARDADOS
+    chat.historial = [{"rol": "usuario", "texto": f"pedido {n}"} for n in range(maximo + 5)]
+    chat._guardar()
+    historial = guardado.parent / "conversaciones" / f"{chat.inicio}.jsonl"
+    assert [json.loads(l)["texto"] for l in historial.read_text(encoding="utf-8").splitlines()] == [
+        f"pedido {n}" for n in range(5)]
+    assert len(chat.historial) == maximo == len(pagina_director.cargar_conversacion(guardado))
+    otra = PaginaDirector(abrir_diseno=disenados.append)
+    otra.restaurar(guardado)
+    assert otra.inicio == chat.inicio and otra.historial == chat.historial
+    otra.cerrar()
+    # Un inicio tocado a mano nunca es una ruta: se usa la hora de ahora
+    roto = tmp / "conversacion" / "roto.json"
+    roto.write_text(json.dumps({"version": 1, "inicio": "..\\..\\x", "mensajes": []}), encoding="utf-8")
+    assert re.fullmatch(r"\d{8}-\d{6}-\d{6}", pagina_director._inicio(roto))
+    # Sin poder guardarla en el historial, «Nueva conversación» no la quita: sigue a la vista y lo dice
+    _archivar = chat._archivar
+    chat._archivar = lambda mensajes: (_ for _ in ()).throw(OSError("disco lleno"))
+    chat.nueva_conversacion()
+    assert len(chat.historial) == maximo and guardado.is_file() and "disco lleno" in dichos[-1]
+    chat._archivar = _archivar
+    chat.nueva_conversacion()
+    assert chat.historial == [] and len(historial.read_text(encoding="utf-8").splitlines()) == maximo + 5
 finally:
     director.dirigir = _dirigir
     comun.Reproductor.al_editar, comun.VisorImagen.al_disenar = _editar, _disenar

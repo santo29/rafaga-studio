@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import traceback
+from datetime import datetime
 from itertools import count, zip_longest
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from ui.iconos import icono, poner
 EJEMPLOS = Path(__file__).resolve().parent.parent.parent / "ejemplos"
 DATOS = EJEMPLOS.parent / "datos"
 CONVERSACION = DATOS / "director.json"  # la conversación con el Director, para seguirla al abrir la app otra vez
-MAX_GUARDADOS = 100  # mensajes que se guardan (los de antes se olvidan)
+MAX_GUARDADOS = 100  # mensajes en director.json; los de antes pasan enteros a datos/conversaciones/ (ver _archivar)
 ANCHO_CHAT = 900  # la columna del chat y la caja del pedido: a 1920 px, líneas de 1600 px no se leían
 ARCHIVOS = "\n\nArchivos que te doy: "  # lo que sigue en el pedido es la lista JSON de adjuntos (la burbuja no lo enseña)
 # Lo que se puede adjuntar sin elegir «Todos los archivos»: lo que usan las herramientas y los textos de un encargo
@@ -993,6 +994,30 @@ def tapar(texto: str) -> str:
     return _SECRETO.sub("•••", texto)
 
 
+def _tapado(m: dict) -> dict:
+    """Un mensaje como se guarda en el disco: su texto y su plan con las claves tapadas."""
+    return {**m, "texto": tapar(m["texto"]), **({"plan": list(map(tapar, m["plan"]))} if "plan" in m else {})}
+
+
+def _ahora() -> str:
+    """El nombre del historial de una conversación nueva: la fecha y la hora, con microsegundos para que dos
+    conversaciones nunca compartan archivo."""
+    return datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+
+
+def _inicio(archivo) -> str:
+    """Cuándo empezó la conversación guardada: así se llama su historial en datos/conversaciones/. Sin él (guardada
+    por una versión de antes, rota o tocada a mano), ahora."""
+    try:
+        if Path(archivo).stat().st_size <= 2_000_000:
+            inicio = json.loads(Path(archivo).read_text(encoding="utf-8"))["inicio"]
+            if isinstance(inicio, str) and re.fullmatch(r"\d{8}-\d{6}(-\d{6})?", inicio):  # nunca una ruta
+                return inicio
+    except (OSError, ValueError, RecursionError, TypeError, KeyError):
+        pass
+    return _ahora()
+
+
 def texto_adjunto(ruta: str) -> str:
     """Lo que dice un .txt o .md adjunto (el principio), para que el Director lea el encargo y no solo su nombre. De
     una carpeta de red o de otro tipo, nada."""
@@ -1593,6 +1618,7 @@ class PaginaDirector(QWidget):
         self.bloque = None  # el mensaje del Director del trabajo en marcha: ahí se escribe lo que va haciendo
         # Dónde se guarda la conversación: nada hasta restaurar(), que llama app.py (las pruebas no tocan tus datos)
         self.archivo = None
+        self.inicio = _ahora()
         self._viejas = []  # lecturas en voz que ya no interesan pero siguen corriendo (soltarlas tumbaría la app)
         self.por_voz = False  # el pedido llegó hablando: la luz sigue mientras trabaja y contesta
         # La pregunta de costo abierta (su ventana), su respuesta y el aviso al hilo del Director, que espera
@@ -1638,8 +1664,9 @@ class PaginaDirector(QWidget):
         fila.addStretch()
         self.nueva = boton(t("Nueva conversación"))
         self.nueva.setIcon(icono("square-pen"))
-        self.nueva.setToolTip(t("Empieza de cero: el Director olvida esta conversación. Tus gustos guardados "
-                                "(«Memoria del estudio») y lo que hiciste («Mis proyectos») se quedan."))
+        self.nueva.setToolTip(t("Empieza de cero. Esta conversación no se borra: queda guardada en tu historial "
+                                "(datos/conversaciones). Tus gustos («Memoria del estudio») y lo que hiciste («Mis "
+                                "proyectos») también se quedan."))
         self.nueva.clicked.connect(self.nueva_conversacion)
         recuerdos = boton(f"🧠  {t('Memoria del estudio')}")
         recuerdos.setToolTip(t("Lo que el Director recuerda de tus gustos: verlo y borrarlo"))
@@ -1898,31 +1925,52 @@ class PaginaDirector(QWidget):
 
     def _guardar(self):
         """Los últimos MAX_GUARDADOS mensajes, en datos/director.json (de una vez: un corte de luz no lo deja a
-        medias), con las claves y las tarjetas tapadas (ver tapar). Si no se puede escribir, se sigue igual."""
-        del self.historial[:-MAX_GUARDADOS]
+        medias), con las claves y las tarjetas tapadas (ver tapar). Los de antes no se pierden: pasan al historial de
+        la conversación (ver _archivar). Si no se puede escribir, se sigue igual."""
         if self.archivo is None:
+            del self.historial[:-MAX_GUARDADOS]
             return
-        mensajes = [{**m, "texto": tapar(m["texto"]), **({"plan": list(map(tapar, m["plan"]))} if "plan" in m else {})}
-                    for m in self.historial]
+        if fuera := self.historial[:-MAX_GUARDADOS]:
+            try:
+                self._archivar(fuera)
+                del self.historial[:len(fuera)]
+            except OSError:  # se quedan aquí y pasan al historial en el próximo intento
+                traceback.print_exc()
         try:
-            diseno.escribir_json(self.archivo, {"version": 1, "mensajes": mensajes})
+            diseno.escribir_json(self.archivo, {"version": 1, "inicio": self.inicio,
+                                                "mensajes": [_tapado(m) for m in self.historial]})
         except OSError:
             traceback.print_exc()
+
+    def _archivar(self, mensajes: list) -> None:
+        """Añade mensajes al historial de esta conversación, datos/conversaciones/<inicio>.jsonl (uno por línea, con
+        las claves tapadas): ni pasar de MAX_GUARDADOS ni «Nueva conversación» borran nada. Solo en tu PC."""
+        archivo = self.archivo.parent / "conversaciones" / f"{self.inicio}.jsonl"
+        archivo.parent.mkdir(parents=True, exist_ok=True)
+        with open(archivo, "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps(_tapado(m), ensure_ascii=False) + "\n" for m in mensajes))
 
     def restaurar(self, archivo=CONVERSACION):
         """Al abrir la app: la conversación de la última vez, con sus tarjetas, y desde ahora se guarda ahí."""
         self.archivo = Path(archivo)
-        self.historial = cargar_conversacion(self.archivo)
+        self.historial, self.inicio = cargar_conversacion(self.archivo), _inicio(self.archivo)
         for m in self.historial:
             self._pintar(m)
         if self.historial:
             self._cerrar_portada()
 
     def nueva_conversacion(self):
-        """Empieza de cero (lo hecho sigue en su carpeta y en «Mis proyectos»): vuelve la portada y se borra lo
-        guardado. Mientras trabaja no se puede."""
+        """Empieza de cero (lo hecho sigue en su carpeta y en «Mis proyectos»): vuelve la portada. La de antes no se
+        borra: pasa entera a su historial en datos/conversaciones/. Mientras trabaja no se puede."""
         if self.ocupado():
             return
+        if self.archivo and self.historial:
+            try:
+                self._archivar(self.historial)
+            except OSError as error:  # sin poder guardarla en el historial, se queda a la vista: no se pierde
+                return mensaje_error(self, t("Nueva conversación"), t(
+                    "No se pudo guardar esta conversación en tu historial, así que sigue aquí: {causa}", causa=error))
+        self.inicio = _ahora()
         self.chat.vaciar()
         self.historial.clear()
         self.adjuntos.clear()

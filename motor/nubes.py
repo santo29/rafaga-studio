@@ -238,12 +238,14 @@ def rotar(uso: str, tareas: dict[str, Callable[[], object]], aviso: Callable[[st
 class Adelantos:
     """Trabajos pedidos por delante (las imágenes gratis de un video, las láminas de una serie), como mucho `a_la_vez`
     en marcha, cada uno en un hilo daemon: al cerrar la app no se les espera (un ThreadPoolExecutor sí, y antes de
-    cerrar vaciaba su cola entera; ver nichos._a_tiempo). Aquí y no en desde_prompt: la actividad de la IA apunta la
-    página por los módulos de la pila del hilo, y este no es de ninguna. trabajos: [(clave, argumentos)], en orden; recoger(clave)
-    devuelve lo que dio funcion(*argumentos) o lanza su error, y pide el siguiente de la lista."""
+    cerrar vaciaba su cola entera; ver nichos._a_tiempo). Cada hilo trabaja como quien lo creó: apunta en la actividad
+    de la IA su tarea (Anuncios, Dibujos animados…), que su propia pila no ve, y anima con el modelo de video elegido
+    para ese trabajo (claves.por_trabajo, que es de cada hilo: con «Sin animar» un clip se pedía igual a Modal). trabajos: [(clave, argumentos)], en
+    orden; recoger(clave) devuelve lo que dio funcion(*argumentos) o lanza su error, y pide el siguiente de la lista."""
 
     def __init__(self, trabajos: list, funcion: Callable, a_la_vez: int = 3):
         self._cola, self._funcion, self._hechos, self._parado = list(trabajos), funcion, {}, False
+        self._tarea, self._modelo = actividad.tarea_actual(), getattr(claves._trabajo, "ajustes", {})
         self._claves = {clave for clave, _ in trabajos}
         for _ in range(a_la_vez):
             self._siguiente()
@@ -261,6 +263,7 @@ class Adelantos:
         listo, salida = threading.Event(), {}
 
         def correr():
+            actividad.hilo.tarea, claves._trabajo.ajustes = self._tarea, self._modelo
             try:
                 salida["valor"] = self._funcion(*argumentos)
             except BaseException as error:  # noqa: BLE001  se relanza en el hilo del trabajo, al recogerlo

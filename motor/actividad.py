@@ -33,14 +33,23 @@ PAGINAS = {"desde_prompt": "Crear con IA", "crear": "Crear con IA", "anuncios": 
            "director": "Director IA", "voz": "Director IA", "claves": "Claves de IA", "publicar": "Publicar",
            "inicio": "Inicio"}
 _hilos = threading.Lock()  # dentro de un proceso: el cerrojo de archivo es para la app y el MCP a la vez
+# .tarea: la de quien pidió un trabajo que corre en otro hilo (nubes.Adelantos), cuya pila no llega a su página
+hilo = threading.local()
 
 
-def _tarea() -> str:
+def tarea_actual() -> str:
+    """La tarea de quien llama, para dársela al hilo que trabaja para él (hilo.tarea)."""
+    return _tarea(sys._getframe(1))
+
+
+def _tarea(marco=None) -> str:
     """La página o la herramienta que pidió la llamada, sacada de quién llamó (sin que cada página tenga que decirlo):
     la de más fuera de motor/ o ui/paginas/. Anuncios monta con lo de Crear, pero es Anuncios. El Director, si usa una
-    herramienta, la nombra: «Director IA · Anuncios»."""
+    herramienta, la nombra: «Director IA · Anuncios». En un hilo que trabaja para otro, la de ese otro."""
+    if (heredada := getattr(hilo, "tarea", None)) is not None:
+        return heredada
     etiquetas = []
-    marco = sys._getframe(2)
+    marco = marco or sys._getframe(2)
     while marco is not None:
         modulo = str(marco.f_globals.get("__name__", ""))
         if modulo.startswith(("motor.", "ui.paginas.")):

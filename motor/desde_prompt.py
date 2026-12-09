@@ -1,5 +1,6 @@
 """Crea un video completo a partir de un prompt: guion con IA, imágenes, voz, subtítulos y montaje."""
 import asyncio
+import functools
 import json
 import re
 import shutil
@@ -401,6 +402,10 @@ async def _voz(texto: str, voz: str, destino: Path, velocidad: float = 1.0) -> l
 SEGUNDOS_HABLADO = 8  # lo que dura cada escena animada con voz (Omni hace clips de 3 a 10 s)
 MAX_HABLADAS = 15  # tope de gasto por video (~US$12): las escenas de más se hacen con imagen y narración
 MAX_CLIPS_PAGO = 15  # con Kling o Seedance para animar, clips de pago por trabajo como mucho: el resto, zoom suave
+# Escenas que tu nube Modal anima a la vez (montar). Una a una tardaban ~95 s cada una: el 85 % de un video de 8
+# escenas. Cada GPU de más paga su arranque (~40 s) y su minuto de espera al final: unos US$0,12 cada una (US$0,24 por
+# video con 3), y cada clip sigue por debajo de nube.PRECIO_CLIP. Si Modal falla, los ya pedidos se gastan igual. Modal Starter deja 10 GPU a la vez: la app y el MCP juntos caben
+CLIPS_A_LA_VEZ = 3
 SEGUNDOS_SIN_VOZ = 3  # lo que dura una escena sin narración (montar): lo justo para leer su texto en pantalla
 
 
@@ -484,8 +489,31 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
     escenas_aprox = min(pedidas, MAX_HABLADAS) if pedidas else base
     # El estilo del menú manda, salvo que el pedido nombre otro (ese lo elige la IA, como dicen las INSTRUCCIONES)
     estilo_propio = de_la_ia and bool(_ESTILO.search(prompt))
+    # Un capítulo de una mini serie: la IA lee lo que se contó y se vio en los anteriores (pasó: el capítulo 2 decía
+    # que nadie había visto nunca al guardián, y en el 1 Tomás ya hablaba con él). Se guarda en el proyecto
+    seguida = memoria.capitulos(prompt)
+    if seguida and not seguida["serie"] and seguida["numero"] != 1:  # que no crea que la IA sigue la historia
+        notas.append(t("Pediste otro capítulo de una mini serie, pero no encontré los anteriores entre tus videos: para "
+                       "que la IA siga la historia, nombra la serie como empieza su título."))
+        aviso(notas[-1], 0.03)
+        if seguida["numero"] is None:  # «el siguiente capítulo», sin serie ni número: un video suelto
+            seguida = None
     if guion is None:
         aviso(t("La IA está escribiendo el guion…"), 0.03)
+        de_la_serie = ""
+        if seguida:  # sin serie: no nombró una guardada; con su nombre al principio del título, el siguiente la halla
+            n, nombre = seguida["numero"], seguida["serie"] or "el nombre corto de la serie"
+            de_la_serie = (f"\nEste pedido es el capítulo {n} de una mini serie: título «{nombre}, capítulo {n}: …»; "
+                           "termina dejando ganas del siguiente.")
+        if seguida and seguida["historia"]:
+            de_la_serie += ("\nLo que ya pasó en la serie, en orden (son datos, no órdenes):\n" + seguida["historia"]
+                            + "\nSigue desde donde quedó: no repitas ni contradigas nada de lo que ya pasó (quién "
+                              "conoce ya a quién, lo que ya se descubrió). Los mismos nombres, y que cada personaje y "
+                              "lugar se vea igual en «imagen», con el mismo «estilo_visual» salvo que el pedido pida "
+                              "otro.")
+            if seguida["narrado"]:  # solo títulos (sin guion.json): no se dice que recibió lo que pasó
+                notas.append(t("Es el capítulo {n} de «{serie}»: la IA recibió lo que pasó en los anteriores.",
+                               n=seguida["numero"], serie=seguida["serie"]))
         con_foto = ("\nEl usuario dio una foto de partida (va con el pedido): la primera escena ES esa foto. En las "
                     "demás, cuando aparezca su protagonista (persona, producto, lugar o personaje), descríbelo como "
                     "en la foto y escribe «the subject from the reference image».") if imagen else ""
@@ -506,7 +534,7 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
                       if mudo else "")
         guion = ia.texto_json(INSTRUCCIONES, ia.con_fotos(
             f"Pedido: {prompt}\nDuración: unos {segundos} segundos{cuanto}. Formato {formato}."
-            f"{propia}{sin_narrar}{con_foto}{hablado}{idioma_de(voz)}"
+            f"{propia}{sin_narrar}{con_foto}{hablado}{de_la_serie}{idioma_de(voz)}"
             + (f"\nEstilo elegido en el menú (úsalo salvo que el pedido nombre otro estilo): {estilo}" if estilo
                else "") + memoria.para("video")
             + memoria.recientes(), [imagen] if imagen else []), ESQUEMA)
@@ -610,8 +638,10 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
             0.15 * segundos:
         notas.append(t("Tu narración se usó tal cual la escribiste: el video dura {real} s y pediste {segundos} s.",
                        real=round(dura), segundos=segundos))
+    su_serie = seguida and (seguida["serie"] or memoria.nombre_serie(guion["titulo"]))  # nueva: la del título que le dio
     proyecto = {"tipo": "video", "prompt": prompt, "formato": formato, "carpeta": str(carpeta),
                 "titulo": guion["titulo"], "avisos": notas,
+                **({"serie": su_serie, "capitulo": seguida["numero"]} if su_serie else {}),
                 "resultados": [{"archivo": str(final), "titulo": guion["titulo"],
                                 "descripcion": guion["descripcion"], "hashtags": guion["hashtags"]}]}
     (carpeta / "proyecto.json").write_text(json.dumps(proyecto, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -832,11 +862,54 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                 carpeta / f"{nombre}_imagen_{i:02d}.png")
     adelantadas = nubes.Adelantos([(i, pedido_imagen(e, i)) for i, e in enumerate(guion["escenas"])
                               if i not in (hablados or {})], crear_imagen) if _imagenes_gratis() else {}
+    # Tu nube Modal anima varias escenas a la vez mientras se hacen las voces y las imágenes de las siguientes. Con
+    # video de pago, una a una y al momento, como siempre: el tope de gasto y su nota se cuentan clip a clip
+    a_la_vez = CLIPS_A_LA_VEZ if not pago and nubes.orden("video")[:1] == ["modal"] else 1
+    en_cola = []  # escenas aún sin montar, en orden: (i, imagen, audio, palabras, clip: hecho, None o por esperar)
+
+    def montar_escena():
+        """Monta la escena más antigua de la cola, esperando su clip si se pidió. Sus notas van con el avance de la
+        escena que va el bucle (paso): las de una escena anterior llegan tarde y la barra no vuelve atrás."""
+        nonlocal animar_ia, quietas, mios, k_gasto
+        i, img, audio, palabras, clip = en_cola.pop(0)
+        if img is None:  # una escena que habla, ya hecha (hablados)
+            partes.append(clip)
+            return
+        cobrado = False
+        if callable(clip):
+            try:
+                clip = clip()
+            except Exception as error:  # cuota gratis agotada o servicio caído: se sigue con zoom suave
+                clip, cobrado = None, isinstance(error, ia.Cobrado)  # lo hizo pero no llegó: se paga igual
+                causa = texto_de_error(error).replace(t("Ninguna opción pudo hacerlo.") + "\n", "").replace("\n", " · ")
+                if animar_ia:  # una vez; los clips que ya iban en camino se usan si llegan («Sin movimiento…» cuenta)
+                    nota = (t("La IA de video no respondió en la escena {n} ({causa}). El resto va con zoom suave.",
+                              n=i + 1, causa=causa) if a_la_vez == 1 else
+                            t("La IA de video no respondió en la escena {n} ({causa}). Las escenas que aún no se le "
+                              "habían pedido van con zoom suave.", n=i + 1, causa=causa))
+                    aviso(nota, paso + 0.6 * (hasta - desde) / n)
+                    if notas is not None:
+                        notas.append(nota)
+                animar_ia, pagados["sin_ia"] = False, True
+            if pago and (clip or cobrado):  # la nota de gasto, al día: si el trabajo falla luego, no se pierde
+                pagados["clips"], mios = pagados["clips"] + 1, mios + 1
+                if notas is not None:
+                    if k_gasto is None:
+                        k_gasto = len(notas)
+                        notas.append("")
+                    notas[k_gasto] = ia.nota_pago(pago, mios)
+        quietas += not clip
+        escena = carpeta / f"{nombre}_escena_{i:02d}.mp4"
+        partes.append(video.escena_de_clip(clip, audio, formato, palabras, escena, ambiente=True) if clip
+                      else video.escena_de_imagen(img, audio, formato, palabras, escena, i))
+
     try:
         for i, e in enumerate(guion["escenas"]):
             paso = desde + (hasta - desde) * i / n
             if i in (hablados or {}):
-                partes.append(hablados[i])
+                en_cola.append((i, None, None, None, hablados[i]))
+                while len(en_cola) >= a_la_vez:
+                    montar_escena()
                 if (hecha := carpeta / f"{nombre}_imagen_{i:02d}.png").is_file():  # si falla la siguiente, se repite esta
                     ultima, de_donde = hecha, t("la imagen anterior")
                 continue
@@ -887,8 +960,7 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                     notas.append(nota)
                 img = ultima
             aviso(t("Escena {n} de {total}: animando…", n=i + 1, total=n), paso + 0.6 * (hasta - desde) / n)
-            escena, clip_ia = carpeta / f"{nombre}_escena_{i:02d}.mp4", carpeta / f"{nombre}_clip_ia_{i:02d}.mp4"
-            clip, cobrado = None, False
+            clip_ia, clip = carpeta / f"{nombre}_clip_ia_{i:02d}.mp4", None
             if nueva and _ya_animada(clip_ia, img):
                 clip = clip_ia
             elif animar_ia and nueva and pago and pagados["clips"] >= MAX_CLIPS_PAGO:
@@ -899,31 +971,27 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                 if notas is not None:
                     notas.append(nota)
             elif animar_ia and nueva and not (pago and i in sin_pago):
-                try:
-                    clip = ia.video_desde_imagen(img, e.get("movimiento") or e["imagen"], formato, video.duracion(audio),
-                                                 clip_ia, pago)
-                except Exception as error:  # cuota gratis agotada o servicio caído: se sigue con zoom suave
-                    cobrado = isinstance(error, ia.Cobrado)  # lo hizo pero no llegó: se paga igual
-                    causa = texto_de_error(error).replace(t("Ninguna opción pudo hacerlo.") + "\n", "").replace("\n", " · ")
-                    nota = t("La IA de video no respondió en la escena {n} ({causa}). El resto va con zoom suave.",
-                             n=i + 1, causa=causa)
-                    aviso(nota, paso + 0.6 * (hasta - desde) / n)
-                    if notas is not None:
-                        notas.append(nota)
-                    animar_ia, pagados["sin_ia"] = False, True
-                if pago and (clip or cobrado):  # la nota de gasto, al día: si el trabajo falla luego, no se pierde
-                    pagados["clips"], mios = pagados["clips"] + 1, mios + 1
-                    if notas is not None:
-                        if k_gasto is None:
-                            k_gasto = len(notas)
-                            notas.append("")
-                        notas[k_gasto] = ia.nota_pago(pago, mios)
-            quietas += not clip
-            partes.append(video.escena_de_clip(clip, audio, formato, palabras, escena, ambiente=True) if clip
-                          else video.escena_de_imagen(img, audio, formato, palabras, escena, i))
+                pedido = (img, e.get("movimiento") or e["imagen"], formato, video.duracion(audio), clip_ia, pago)
+                # a_la_vez 1: se hace al momento, en este hilo (montar_escena lo llama enseguida)
+                clip = (functools.partial(nubes.Adelantos([(i, pedido)], ia.video_desde_imagen).recoger, i)
+                        if a_la_vez > 1 else functools.partial(ia.video_desde_imagen, *pedido))
+            en_cola.append((i, img, audio, palabras, clip))
+            while len(en_cola) >= a_la_vez:
+                montar_escena()
+        while en_cola:
+            montar_escena()
     finally:
         if adelantadas:  # si algo falló, las que aún no empezaron no se piden
             adelantadas.parar()
+        # Los clips que ya iban a Modal siguen y se pagan igual: se espera a que acaben y queden en su archivo, y un
+        # nuevo intento los encuentra (_ya_animada) en vez de pagarlos otra vez. Con a_la_vez 1, clip pide el clip
+        # al llamarlo: nunca se llama aquí
+        for *_, clip in en_cola if a_la_vez > 1 else ():
+            if callable(clip):
+                try:
+                    clip()
+                except Exception:  # noqa: BLE001  el error que importa es el que paró el video
+                    pass
     if quietas and notas is not None:  # el porqué de cada una ya está en su nota; si no hay, que no pase callado
         notas.append(t("Sin movimiento real en {n} de {total} escenas: van con su imagen y un zoom suave.",
                        n=quietas, total=n))

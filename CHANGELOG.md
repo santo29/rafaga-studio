@@ -2,6 +2,49 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- Your Modal cloud now animates up to three scenes of a video at the same time, while the voices and images of the
+  next scenes are made. Before, each scene waited for the one before it: in two videos of 8 scenes made on
+  2026-12-08, each scene took about 95 seconds in Modal, about 12 of the 15 minutes of each video. With three at a
+  time that part should take about a third as long, but this has only been checked with a simulated Modal in the
+  tests, not yet with a real video. Each extra Modal GPU pays its own start-up (about 40 s) and its last minute of
+  waiting: around US$0.25 more of your Modal credit for a video of 8 scenes. Each clip still costs less than the
+  US$0.35 the studio counts for it, so the monthly limit still keeps you inside the free credit. If Modal fails, the
+  clips already on their way (up to three) still count in that limit, where before only one did, and the ones that
+  arrive are used. If the video fails halfway for another reason, it first waits for the clips already started (up
+  to two, a minute or two): they count too, and trying again uses them instead of paying for them again. The video AI chosen for that job (for example "No animation") also holds for the clips made at the same
+  time. With Kling or Seedance chosen to animate scenes, without Modal first in line, and in music videos, scenes are
+  still animated one at a time.
+- A chapter of a mini series made in Create with AI now follows the story. The request has to name the series the
+  way its title begins and say chapter, episode, sequel, continue, "part 2" or mini series (these words in Spanish,
+  English, French or Portuguese): "chapter 3 of El Señor del Bosque". A series is a group of your videos whose title
+  begins with that name, as long as one of them was saved as a chapter (its title says chapter, or it was made with
+  this version). The script AI then gets the titles of the earlier chapters and what was narrated in each (without a
+  voice, the text on screen), in order, and how the last one looked (its visual style and the description of its
+  scenes). It is told to continue from there without repeating or contradicting it and to keep the same names and
+  looks. Before, it only saw the title and the start of the request of your last works, and chapter 2 of "El Señor
+  del Bosque" said that nobody had seen the guardian in a thousand years, when Tomás had met him in chapter 1. The
+  chapter just before goes whole or, if it is long, shortened; in a long series the oldest chapters may arrive with
+  their title only, or only as a count. Words like "followers", "part of my campaign", "a series of tips", "next
+  script" or "Cap Cana" do not turn a video into a chapter, and a video titled "Name: …" is not a series by itself.
+- The chapter number is the one the request names ("chapter 3", "the third episode"); "the next chapter" or "chapter
+  2 turned out great, now make the 3" gives the one after the last; "three chapters" and "a 30 second episode" are
+  not numbers of a chapter. A one-word series name ("El Faro") only counts next to the word chapter or series
+  ("chapter 2 of El Faro", "my mini series El Faro"), so "a mini series about a haunted lighthouse" stays new.
+- Each chapter is saved with its series and its number. Chapter 1 of a new mini series (when the request says "mini
+  series" or "chapter 1") gets a title that starts with the name of the series, so that chapter 2 finds it. If a
+  request that says "mini series" asks for a later chapter and its earlier chapters are not found, a note says so;
+  without the words "mini series" ("chapter 4 of the Bible") it is an ordinary video, with no note. A note says the
+  AI received what happened only when at least one earlier chapter's narration went with it.
+- The Director is told to send a chapter of a mini series made as a video to Create with AI. No test checks that
+  choice, and neither it nor the series memory has been tried with a real AI yet, only with a simulated one.
+- An AI agent connected by MCP that writes its own script is told to read the earlier chapters' `guion.json` first.
+- Privacy notice, version 14: for a chapter of a mini series, the script AI also gets the titles of the earlier
+  chapters of that series, what was narrated in them and how the last one looked (about 5,000 characters at most).
+
 ## 1.3.0 (2026-12-03)
 
 ### Changed

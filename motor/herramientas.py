@@ -112,7 +112,9 @@ def crear_video(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str
     texto, "movimiento" (opcional): en inglés, el movimiento de cámara y luego la acción, "texto_pantalla"
     (opcional): lo que se lee en pantalla}]}. Unas segundos/6 escenas (segundos/8 y como mucho 18 palabras por escena
     si va animado), o las que numere el prompt (ESCENA 1, 2…); si sobran, se quitan las del medio y se conserva la
-    última."""
+    última. Un capítulo de una mini serie («capítulo 2 de…»): sin guion, el estudio le da a su IA lo que pasó en los
+    anteriores; si lo escribes tú, lee antes el guion.json de cada uno (su carpeta, «serie» y «capitulo» salen en
+    listar_proyectos) y sigue desde donde quedó."""
     segundos = max(15, min(int(segundos), 600))  # los mismos rangos que la app: nada de trabajos gigantes
     # antes de gastar nada. Nunca se fuerza animado: la ventana de costo del MCP se calculó con lo que pidió el agente
     modelo_video = validar_modelo(modelo_video, habla=animado is True and not (imagen and solo_animar))

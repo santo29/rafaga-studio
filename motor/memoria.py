@@ -30,8 +30,9 @@ _LLAVE = (r"(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?|secret\w*|n[u
 _SITIO = r"(?:wi-?fi|correo|e-?mail|gmail|hotmail|instagram|facebook|whatsapp|tiktok|netflix|cajero|tarjeta|card)"
 # Un número de 8 cifras o más (cuenta, cédula, teléfono), con espacios, puntos, guiones o paréntesis; no una fecha
 # (12-05-2024), un rango de años (1939-1945) ni una cifra con puntos de miles (126.000.000 de habitantes)
-# (pegado tras un punto, «No.9600123456», o de 4 y 4 que no son años, «8888-1234», también)
-_LARGO = (r"(?<!\d)\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))"
+# (pegado tras un punto, «No.9600123456», o de 4 y 4 que no son años, «8888-1234», también; no lo que sigue a una
+# fecha: «12-05-2024 10:30»)
+_LARGO = (r"(?<!\d)(?<!\d[.,-])\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))"
           r"(?!(?:1[5-9]|20)\d\d ?[-–] ?(?:1[5-9]|20)\d\d(?![.-]?\d))"
           r"(?!\d{1,3}(?:[.,]\d{3})+(?![.,]?\d))\d(?:[ .)-]{0,2}\d){7,}(?!\d)")
 # Lo que puede quedar partido entre escenas (llega hasta el valor): aparte, para que «PIN» o «mi clave» sueltos no se
@@ -39,7 +40,7 @@ _LARGO = (r"(?<!\d)\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))"
 _ES = r"(?:\b(?:es|era|eran|fue|son|est|[ée]tait|is|was|é|foi|eram)\b|[:=])"  # «la clave es», «PIN:»
 _PARTIDO = re.compile(
     _LARGO + rf"|\b{_LLAVE}\b(?:\W+\w+){{0,4}}?\W*{_ES}\W*"
-    rf"(?:\b(?:la|el|the|le|a|o)\s+)?{_VALOR}"
+    rf"(?:\w+\s+)?{_VALOR}"  # «es la 4821»; «es Perro 2024»: generar guarda así «Perro_2024»
     rf"|\b{_LLAVE}\s+(?!(?:19|20)\d\d\b){_VALOR}"
     rf"|\b(?:claves?|c[oó]digos?|keys?|cl[eé]s?|chaves?|passwords?|senhas?)\s+(?:\w+\s+){{0,2}}{_SITIO}\b"
     rf"|\b{_SITIO}\b(?:\W+\w+){{0,4}}?\W+(?:claves?|keys?|passwords?|c[oó]digos?|cl[eé]s?|chaves?|senhas?)\b",
@@ -175,6 +176,7 @@ def _escenas_que_viajan(escenas: list[dict]) -> list[str]:
     textos = [_dato(n, False) or _dato(p, False) for n, p in crudos]
     fuera = {i + 1 for i, (n, p) in enumerate(crudos) if a_medias(n) or a_medias(p)}
     for lista in ([n or p for n, p in crudos], textos):  # lo que dice cada escena y lo que viajaría
+        lista = [x[:-1] if x.endswith(".") else x for x in lista]  # sin el punto de generar: «Mi.» | «clave: …»
         tramos, desde = [], 0
         for x in lista:
             tramos.append((desde, desde + len(x)))

@@ -374,7 +374,9 @@ for pedido, esperado in CONTRATO.items():
         assert all(x not in r["historia"] or r["serie"] == suya for x, suya in de_quien.items()), (pedido, r)
         assert r["serie"] or (not r["historia"] and not r["narrado"]), (pedido, r)
 
-# Una clave con su valor en la narración de un capítulo no viaja; en un cuento, la clave o el secreto sí
+# Una clave con su valor en la narración de un capítulo no viaja; en un cuento, la clave o el secreto sí. Ni escrita
+# a mano (un agente MCP) ni como la guarda generar (desde_prompt: «Perro_2024» queda «Perro 2024», «Mi» queda «Mi.»)
+como_generar = lambda x: ia.recortar(ia.sin_markdown(x, "voz"), 400)  # noqa: E731
 for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave secreta: faro77",
               "mon code secret est 4821", "La clave era 0927 y nadie lo supo", "My key is Perro2024.",
               "ma clé est Chien2024", "minha chave é 4821", "Usa el código 482190 para entrar",
@@ -395,7 +397,7 @@ for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave 
               "Mi contraceña es mariposa", "My passcode is sunshine", "Mi NIP es mariposa",
               "La clave de mi tarjeta es mariposa", "The email password is sunshine.",
               "La clave de mi correo es girasol", "La clave es 48\u200b21."):  # (un espacio de ancho cero)
-    assert memoria._dato(frase, False) == "", frase
+    assert memoria._dato(frase, False) == "" == memoria._dato(como_generar(frase), False), frase
 for frase in ("Tomás guardó el secreto: 3 llaves y un mapa", "El código 2 del capitán", "secretos del bosque, capítulo 3",
               "La clave del enigma eran 7 puertas", "El secreto del abuelo era 100 monedas de oro.",
               "La clave del tesoro era 100 pasos al norte.",
@@ -403,7 +405,7 @@ for frase in ("Tomás guardó el secreto: 3 llaves y un mapa", "El código 2 del
               "Trujillo gobernó de 1930-1961.", "La Segunda Guerra Mundial (1939-1945) cambió todo.",
               "Llegamos a Samaná el 12-05-2024.", "Día 3, 12.05.2024: Punta Cana.",
               "México tiene 126.000.000 de habitantes.", "Hace 65.000.000 de años vivían los dinosaurios.",
-              "El Sol está a 150.000.000 de kilómetros.", "La clave del banco fue la confianza.",
+              "El Sol está a 150.000.000 de kilómetros.", "Llegamos el 12-05-2024 10:30.", "La clave del banco fue la confianza.",
               "The key to the bank was trust.", "She hid the key in her phone case.", "La clave es el 5G.",
               "The key is 3D printing."):
     assert memoria._dato(frase, False) == frase, frase
@@ -423,7 +425,7 @@ guardar("20261203-100000-video", "Cuentos del banco, capítulo 1: el cajero",
 h = memoria.capitulos("capítulo 2 de Cuentos del banco")["historia"]
 assert "4821" not in h and "clave del cajero" not in h and "Lola abrió" in h, h
 # Ni partida en tres escenas, ni con el valor en la que sigue a una tapada a medias, ni en la pantalla que viaja
-for i, escenas in enumerate((["Y la clave", "del candado", "era 4821."],
+casos_partidos_en_escenas = (["Y la clave", "del candado", "era 4821."],
                              ["Mi contraseña es", "Playa2026, no la compartas."],
                              ["Mi PIN es", "4821, y se fue."], ["The password is", "Sunshine2024, he said."],
                              ["Mi PIN es.", "4821, y se fue."],  # con punto: la regla con valor lo ve
@@ -439,7 +441,9 @@ for i, escenas in enumerate((["Y la clave", "del candado", "era 4821."],
                              [{"narracion": "Al llegar, conéctate al wifi con la contraseña del hotel.",
                                "texto_pantalla": "La clave es:"},
                               {"narracion": "Playa2026, todo junto.", "texto_pantalla": "Playa2026"}],
-                             [{"narracion": "La clave del portón es"}, {"narracion": " ", "texto_pantalla": "4821"}])):
+                             [{"narracion": "La clave del portón es"}, {"narracion": " ", "texto_pantalla": "4821"}])
+for i, escenas in enumerate(casos_partidos_en_escenas + tuple(  # y como los guarda generar
+        [como_generar(e) if isinstance(e, str) else e for e in c] for c in casos_partidos_en_escenas)):
     guardar(f"20261203-11{i:02}00-video", f"Partidas {i}, capítulo 1: la casa", [*escenas, "Lola abrió la puerta."])
     r = memoria.capitulos(f"capítulo 2 de Partidas {i}")
     assert r["serie"] == f"Partidas {i}" and r["narrado"], (i, r)

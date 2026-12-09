@@ -85,8 +85,10 @@ e1 = serie.crear_episodio("La IA eligió", "Kaito conoce a Yara", planos=3)
 assert e1["titulo"] == "La IA eligió · Capítulo 1" and Path(e1["resultados"][0]["archivo"]).is_file()
 assert len(imagenes) == len(voces) == 3  # tope de planos: el 4º no se hace
 assert voces == [datos["narrador"], voz["Kaito"], voz["Yara"]]
-assert "Kaito: young swordsman, blue haori" in imagenes[1] and "Yara: archer, red scarf" in imagenes[2]
-assert "Nadie" not in imagenes[2] and imagenes[0].endswith(datos["estilo"])
+# Las imágenes gratis se adelantan 3 a la vez (nubes.Adelantos): llegan en cualquier orden, se buscan por su plano
+tormenta, kaito, yara = (next(i for i in imagenes if i.startswith(d)) for d in ("storm", "Kaito draws", "Yara aims"))
+assert "Kaito: young swordsman, blue haori" in kaito and "Yara: archer, red scarf" in yara
+assert "Nadie" not in yara and tormenta.endswith(datos["estilo"])
 assert abs(video.duracion(Path(e1["resultados"][0]["archivo"])) - 3 * 1.25) < 0.4  # 1 s de voz + 0,25 s por plano
 proyecto = edicion.abrir(Path(e1["edicion"]))  # queda en el editor para retocarlo a mano
 assert len(proyecto["clips"]) == 3 and proyecto["formato"] == "16:9"

@@ -30,12 +30,15 @@ _LLAVE = (r"(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?|secret\w*|n[u
 _SITIO = r"(?:wi-?fi|correo|e-?mail|gmail|hotmail|instagram|facebook|whatsapp|tiktok|netflix|cajero|tarjeta|card)"
 # Un número de 8 cifras o más (cuenta, cédula, teléfono), con espacios, puntos, guiones o paréntesis; no una fecha
 # (12-05-2024), un rango de años (1939-1945) ni una cifra con puntos de miles (126.000.000 de habitantes)
-_LARGO = (r"(?<![\d.,-])\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))(?!\d{4} ?[-–] ?\d{4}(?![.-]?\d))"
+# (pegado tras un punto, «No.9600123456», o de 4 y 4 que no son años, «8888-1234», también)
+_LARGO = (r"(?<!\d)\(?(?!\d{1,2}[-.]\d{1,2}[-.]\d{4}(?![.-]?\d))"
+          r"(?!(?:1[5-9]|20)\d\d ?[-–] ?(?:1[5-9]|20)\d\d(?![.-]?\d))"
           r"(?!\d{1,3}(?:[.,]\d{3})+(?![.,]?\d))\d(?:[ .)-]{0,2}\d){7,}(?!\d)")
 # Lo que puede quedar partido entre escenas (llega hasta el valor): aparte, para que «PIN» o «mi clave» sueltos no se
-# coman la coincidencia que sigue hasta el valor («Mi PIN es.» | «4821»)
+# coman la coincidencia que sigue hasta el valor («Mi PIN es.» | «4821»); en el texto unido se buscan las dos
+_ES = r"(?:\b(?:es|era|eran|fue|son|est|[ée]tait|is|was|é|foi|eram)\b|[:=])"  # «la clave es», «PIN:»
 _PARTIDO = re.compile(
-    _LARGO + rf"|\b{_LLAVE}\b(?:\W+\w+){{0,4}}?\W*(?:\b(?:es|era|eran|fue|son|est|[ée]tait|is|was|é|foi|eram)\b|[:=])\W*"
+    _LARGO + rf"|\b{_LLAVE}\b(?:\W+\w+){{0,4}}?\W*{_ES}\W*"
     rf"(?:\b(?:la|el|the|le|a|o)\s+)?{_VALOR}"
     rf"|\b{_LLAVE}\s+(?!(?:19|20)\d\d\b){_VALOR}"
     rf"|\b(?:claves?|c[oó]digos?|keys?|cl[eé]s?|chaves?|passwords?|senhas?)\s+(?:\w+\s+){{0,2}}{_SITIO}\b"
@@ -165,7 +168,9 @@ def _escenas_que_viajan(escenas: list[dict]) -> list[str]:
     («Y la clave» | «del candado» | «era 4821») las saca todas, y la escena que sigue a una tapada que no acaba su
     frase también: su valor puede ir ahí («La clave del wifi de la casa de la abuela era» | «Luna2024»). Pasó en las
     revisiones: cada trozo pasaba el filtro."""
-    a_medias = lambda x: x and not _dato(x, False) and not re.search(r"[.!?…][\"'»”)\]]*$", x)  # noqa: E731
+    # (generar acaba cada línea con un punto: «… de la abuela era.» también está a medias)
+    a_medias = lambda x: x and not _dato(x, False) and (  # noqa: E731
+        not re.search(r"[.!?…][\"'»”)\]]*$", x) or re.search(rf"{_ES}\W*$", x, re.I))
     crudos = [(_linea(e.get("narracion")), _linea(e.get("texto_pantalla"))) for e in escenas]
     textos = [_dato(n, False) or _dato(p, False) for n, p in crudos]
     fuera = {i + 1 for i, (n, p) in enumerate(crudos) if a_medias(n) or a_medias(p)}
@@ -175,7 +180,7 @@ def _escenas_que_viajan(escenas: list[dict]) -> list[str]:
             tramos.append((desde, desde + len(x)))
             desde += len(x) + 1
         junto = " ".join(lista)
-        for m in (m for patron in (_PARTIDO, _TARJETA, _TOKEN) for m in patron.finditer(junto)):
+        for m in (m for patron in (_SENSIBLE_CUENTO, _PARTIDO, _TARJETA, _TOKEN) for m in patron.finditer(junto)):
             fuera |= {i for i, (a, b) in enumerate(tramos) if a < m.end() and m.start() < b}
     return ["" if i in fuera else x for i, x in enumerate(textos)]
 
@@ -374,11 +379,13 @@ def capitulos(pedido: str) -> dict | None:
     primero = min(hechos, default=len(sin_numero) + 1)  # antes del 2 cabe uno: si se rehízo, el último
     for i, p in enumerate(sin_numero[max(0, len(sin_numero) - primero + 1):], 1):
         hechos[i] = p
-    # «el 2 quedó genial, ahora haz el 3»: el 3. Solo hasta el que sigue al último: «dale el 100% de terror» no es el 100
-    # y al rehacer manda el nombrado: «rehaz el capítulo 2 de El Faro, haz el tercero con barba» es el 2
+    # «el 2 quedó genial, ahora haz el 3»: el 3. Solo hasta el que sigue al último: «haz el 100 de terror» o «ahora haz
+    # el 5» con dos hechos dan el 3, no un capítulo 2 rehecho; al rehacer manda el nombrado: «rehaz el capítulo 2 de El
+    # Faro, haz el tercero con barba» es el 2
     tope = max(hechos, default=0) + 1
-    mas = [] if _REHAZ.search(norma) else [x for x in _sueltos(norma) if (pedido_n or 0) < x <= tope]
-    if pedido_n in hechos and (proximo or mas):
+    sueltos = set() if _REHAZ.search(norma) else {x for x in _sueltos(norma) if x > (pedido_n or 0)}
+    mas = [x for x in sueltos if x <= tope]
+    if pedido_n in hechos and (proximo or sueltos):
         pedido_n = min(mas) if mas else max(hechos) + 1
     elif pedido_n == 1:  # el 1 no sigue a nada: «haz El guardián del faro, capítulo 1» no es de «El Faro»
         return nueva

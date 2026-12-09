@@ -360,6 +360,8 @@ CONTRATO = {  # pedido → (serie, número) que debe salir; None: ningún capít
     "empieza una mini serie del faro embrujado y en el próximo capítulo aparece un barco": ("", 1),
     "el capítulo 2 de El Faro: haz el tercer personaje más alto": ("El Faro", 2),  # sin rehacer tampoco
     "el capítulo 2 de El Faro, haz el 3 personajes más altos": ("El Faro", 2),
+    "El capítulo 2 de El Faro quedó genial, ahora haz el 5": ("El Faro", 3),  # solo hay dos: el siguiente
+    "El capítulo 2 de El Faro quedó genial, haz el 100 de terror": ("El Faro", 3),
     "El capítulo 1 de El Faro quedó genial, ahora haz el segundo sobre la tormenta": ("El Faro", 2),
 }
 for pedido, esperado in CONTRATO.items():
@@ -387,7 +389,7 @@ for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave 
               "Le code de la porte était 4821.", "O código do portão foi 4821.",
               # 8 cifras o más con espacios o paréntesis: cédula, cuenta, teléfono
               "Mi cédula es 001 1234567 8.", "My account number is 9600 1234 56.", "Llámame al (809) 555-1234.",
-              "Llámame al 809 555 1234.",
+              "Llámame al 809 555 1234.", "Llámame al 8888-1234.", "Mi cuenta es No.9600123456",
               # la clave de un wifi o un correo, sin valor y en cualquier orden
               "The wifi key is sunshine.", "El wifi de la casa tiene clave mariposa.", "Del wifi, la clave es mariposa.",
               "Mi contraceña es mariposa", "My passcode is sunshine", "Mi NIP es mariposa",
@@ -426,6 +428,13 @@ for i, escenas in enumerate((["Y la clave", "del candado", "era 4821."],
                              ["Mi PIN es", "4821, y se fue."], ["The password is", "Sunshine2024, he said."],
                              ["Mi PIN es.", "4821, y se fue."],  # con punto: la regla con valor lo ve
                              ["Tomás dijo: mi clave es.", "4821, y se fue."],
+                             ["Mi", "clave: mariposa."],  # «mi clave» partida, sin valor
+                             # con el punto que generar pone al final de cada línea
+                             ["La clave del wifi de la casa de la abuela era.", "Luna2024, y todos se rieron."],
+                             ["Y la clave.", "del candado.", "era 4821."], ["Mi clave.", "secreta es.", "Perro2024."],
+                             ["Mi contraseña es.", "Playa2026, no la compartas."],
+                             ["La clave del wifi de la abuela, que todos sabían,", "Luna2024, y nadie la cambió."],
+                             ["Mi PIN.", "Es 4821, y se fue."], ["Mi contraseña.", "Es Playa2026."],
                              ["La clave del wifi de la casa de la abuela era", "Luna2024, y todos se rieron."],
                              [{"narracion": "Al llegar, conéctate al wifi con la contraseña del hotel.",
                                "texto_pantalla": "La clave es:"},

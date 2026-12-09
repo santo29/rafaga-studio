@@ -45,16 +45,17 @@ All notable changes to Ráfaga Studio are documented in this file.
 - The chapter number is the one the request names ("chapter 3", "the third episode", "chapter number 3"), also after
   naming one already made ("chapter 2 turned out great, now make the 3", "dale con el 3", "dale con el 3ro", "ahora
   haz el tercero en la playa"); "the next chapter", "now make the next one" or "dale con el siguiente" gives the one
-  after the last. "Three chapters", "a 30 second episode", a date ("for December 25"), "the third character" (in
-  Spanish or English), "2 or 3 characters" and an amount ("dale el 100% de terror", "haz el 50% de noche") are not
-  numbers of a chapter, and "another chapter 2" is chapter 2 again. A request to redo one ("rehaz el capítulo 2 de
-  El Faro, haz el tercero con barba", "redo chapter 2 of El Faro") keeps the chapter it names. A one-word series
-  name ("El Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of El Faro", "El
-  Faro part 2", "my mini series El Faro"). A request that starts one with a verb ("start a mini series…", "empieza
-  una mini serie…") makes a new series, even when it mentions the next chapter or contains the name of one you have;
-  "a mini series about…" or "a new mini series…" also does, unless it says to continue one ("continue my new mini
-  series El Faro"). In such a request, "música continua", "a continuación", "un detective que sigue la pista" or
-  "secuela de mi película favorita" do not continue anything.
+  after the last. A loose number past that one ("ahora haz el 5" when there are two chapters, "haz el 100 de
+  terror") also gives the next chapter. "Three chapters", "a 30 second episode", a date ("for December 25"), "the
+  third character" (in Spanish or English), "2 or 3 characters" and an amount ("dale el 100% de terror", "haz el 50%
+  de noche") are not numbers of a chapter, and "another chapter 2" is chapter 2 again. A request to redo one ("rehaz
+  el capítulo 2 de El Faro, haz el tercero con barba", "redo chapter 2 of El Faro") keeps the chapter it names. A
+  one-word series name ("El Faro") only counts next to the word chapter, part, continuation or series ("chapter 2 of
+  El Faro", "El Faro part 2", "my mini series El Faro"). A request that starts one with a verb ("start a mini
+  series…", "empieza una mini serie…") makes a new series, even when it mentions the next chapter or contains the
+  name of one you have; "a mini series about…" or "a new mini series…" also does, unless it says to continue one
+  ("continue my new mini series El Faro"). In such a request, "música continua", "a continuación", "un detective que
+  sigue la pista" or "secuela de mi película favorita" do not continue anything.
 - Each chapter is saved with its series and its number. Chapter 1 of a new mini series (when the request says "mini
   series", or "chapter 1" next to the word series) gets a title that starts with the name of the series, so that
   chapter 2 finds it; "chapter 1 of One Hundred Years of Solitude" is an ordinary video. If a request that says
@@ -70,8 +71,9 @@ All notable changes to Ráfaga Studio are documented in this file.
   line of a narration stays out when it gives a PIN or a password, a card, account or ID number, any other number of
   8 digits or more, also written with spaces, dashes or parentheses ("(809) 555-1234"), a key or code with its
   value, also with symbols ("my key is Perro2024", "Luna@2024", "use code 482190"), or the key of a wifi, an email
-  or a card, in any order ("El wifi de la casa tiene clave mariposa"). It also stays out when it is split between
-  scenes, in two or three pieces or with the value in the next scene's text on screen. A story's "secreto" or "la
+  or a card, in any order ("El wifi de la casa tiene clave mariposa"). It also stays out when the key and its value
+  are split between scenes ("Mi PIN es." | "4821, y se fue."), in two or three pieces, with the period the studio
+  puts at the end of each line, or with the value in the next scene's text on screen. A story's "secreto" or "la
   clave del enigma" goes, and so do dates ("12-05-2024"), ranges of years ("1939-1945") and figures with thousands
   points ("126.000.000 de habitantes").
 - Known limits of the series memory, which this version ships with: the French "suite", "the sequel to El Faro", "el

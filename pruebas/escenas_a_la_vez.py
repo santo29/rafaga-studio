@@ -47,14 +47,14 @@ def animar(img, prompt, formato, segundos, destino, pago):
 
 
 def montar(nombre, orden_video, pago=None, escenas=7):
-    medida.update(ahora=0, maximo=0, pedidos=[], en_principal=[], tareas=[], avisos=[])
+    medida.update(ahora=0, maximo=0, pedidos=[], en_principal=[], tareas=[], avisos=[], fracciones=[])
     notas = []
     guion = {"estilo_visual": "s", "escenas": [{"narracion": f"Escena {i}.", "imagen": f"plano {i}"}
                                                for i in range(escenas)]}
     (tmp / nombre).mkdir()
     nubes.orden = (lambda uso: orden_video) if orden_video else reales[-1]  # None: el de verdad
     inicio = time.monotonic()
-    desde_prompt.montar(guion, tmp / nombre, "9:16", "es-DO-EmilioNeural", lambda texto, *a: medida["avisos"].append(texto),
+    desde_prompt.montar(guion, tmp / nombre, "9:16", "es-DO-EmilioNeural", lambda texto, f: medida["avisos"].append(texto) or medida["fracciones"].append(f),
                         crear_imagen=lambda p, w, h, d: d.write_bytes(b"\x89PNG") and d,
                         notas=notas if not pago else None, pago=pago)
     return partes_unidas[-1], notas, time.monotonic() - inicio
@@ -108,7 +108,8 @@ try:
         video.escena_de_clip = falsa
     assert medida["ahora"] == 0 and sorted(medida["pedidos"]) == [0, 1, 2, 3], medida
     assert all((tmp / "roto" / f"video_final_clip_ia_{i:02d}.mp4").is_file() for i in (2, 3))
-    assert "Esperando los clips que ya se habían pedido a Modal…" in medida["avisos"], medida["avisos"]
+    k = medida["avisos"].index("Esperando los clips que ya se habían pedido a Modal…")
+    assert k and medida["fracciones"][k] == medida["fracciones"][k - 1] > 0.1, medida  # la barra no va atrás
 
     # Fallan todos los que iban a la vez: una sola nota, y ninguno más se pide
     FALLA.update({0, 1, 2})

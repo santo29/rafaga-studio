@@ -842,6 +842,12 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
     pago: el video de pago (Kling o Seedance) fijado al empezar el trabajo, ia.video_de_pago(): lo que se preguntó.
     None = ninguno, aunque el usuario lo elija a mitad del trabajo. sin_pago: escenas ya cobradas (las que hablan y
     no llegaron): no se pagan otra vez con un clip mudo."""
+    progreso = [desde]  # lo último que vio la barra: el aviso de la espera final no la manda atrás
+
+    def aviso(texto, fraccion, _aviso=aviso):
+        progreso[0] = fraccion
+        _aviso(texto, fraccion)
+
     ancho, alto = video.FORMATOS[formato]
     crear_imagen = crear_imagen or ia.imagen
     partes, n, quietas = [], len(guion["escenas"]), 0  # quietas: las escenas que van sin movimiento real
@@ -989,7 +995,7 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
         esperan = [clip for *_, clip in en_cola if callable(clip)] if a_la_vez > 1 else []
         if esperan:
             try:  # que la barra no se quede callada mientras tanto
-                aviso(t("Esperando los clips que ya se habían pedido a Modal…"), desde)
+                aviso(t("Esperando los clips que ya se habían pedido a Modal…"), progreso[0])
             except Exception:  # noqa: BLE001  el error que importa es el que paró el video
                 pass
         for clip in esperan:

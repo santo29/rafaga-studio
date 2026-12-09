@@ -198,6 +198,8 @@ assert r["serie"] == "Le Seigneur de la Forêt" and "Pierre a planté" in r["his
 assert memoria.capitulos("uma minissérie sobre um farol")["numero"] == 1
 r = memoria.capitulos("continua a minissérie O Senhor da Floresta")  # «a» es «la»: no empieza otra
 assert r["serie"] == "O Senhor da Floresta" and r["numero"] == 2, r
+r = memoria.capitulos("um episódio para a minissérie O Senhor da Floresta")  # sin «continua» tampoco
+assert r["serie"] == "O Senhor da Floresta" and r["numero"] == 2, r
 # El siguiente de una mini serie que no encuentra: sin número (generar lo avisa y hace un video suelto)
 assert memoria.capitulos("haz el siguiente capítulo de mi mini serie")["numero"] is None
 # El número de su título manda sobre el orden en que se guardaron
@@ -283,6 +285,9 @@ guardar("20261203-061000-video", "La Cueva: el comienzo otra vez", ["Segundo int
 guardar("20261203-062000-video", "La Cueva, capítulo 2: el eco", ["El eco respondió."])
 guardar("20261203-063000-video", "La Cueva: 3 datos curiosos", ["Tres datos de la cueva."])  # después: suelto
 guardar("20261203-070000-video", "Las Ballenas de Samaná, capítulo 1: el viaje", ["Las ballenas llegaron."])
+guardar("20261203-080000-video", "Mi Familia, capítulo 1: la mudanza", ["Nos mudamos al campo."])
+guardar("20261203-081000-video", "Santo Domingo, capítulo 1: la Zona Colonial", ["Caminamos por la Zona."])
+guardar("20261203-090000-video", "El Faro: tráiler del capítulo 3", ["Avance del tráiler."])  # no es el 3
 h = memoria.capitulos("capítulo 3 de La Cueva")["historia"]
 assert "Segundo intento" in h and "Primer intento" not in h and "Tres datos" not in h and "El eco" in h, h
 CONTRATO = {  # pedido → (serie, número) que debe salir; None: ningún capítulo
@@ -304,6 +309,16 @@ CONTRATO = {  # pedido → (serie, número) que debe salir; None: ningún capít
     "rehaz el capítulo 2 de El Faro con 2 o 3 personajes": ("El Faro", 2),
     "hazme otro capítulo 2 de El Faro, el anterior no me gustó": ("El Faro", 2),
     "capítulo 7 de El Faro": ("El Faro", 7),
+    "El capítulo 1 de El Faro quedó genial, ahora haz el 2": ("El Faro", 2),  # el número que manda, aunque exista
+    "el capítulo 2 de El Faro quedó brutal, dale con el 3": ("El Faro", 3),
+    "redo chapter 2 of El Faro, make the third character a wolf": ("El Faro", 2),
+    "Chapter 2 of El Faro was great, now make the third one": ("El Faro", 3),
+    "capítulo 3 de El Faro para mi familia": ("El Faro", 3),  # la pegada a capítulo, no la más larga
+    "next episode of El Faro, filmed in Santo Domingo": ("El Faro", 3),
+    "el siguiente capítulo de Mi Familia, grabado en Santo Domingo": ("Mi Familia", 2),
+    "el siguiente capítulo de El Faro, que es una mini serie de terror": ("El Faro", 3),
+    "sigue mi nueva mini serie El Faro": ("El Faro", 3),
+    "continúa mi mini serie El Perro Perdido": ("", None),  # no la encuentra: generar lo avisa
     "capitulo numero 2 del senor del bosque": ("El Señor del Bosque", 2),
     "el capítulo 2 de mi mini serie El Señor del Bosque": ("El Señor del Bosque", 2),
     "sigue mi mini serie El Señor del Bosque": ("El Señor del Bosque", 2),
@@ -330,15 +345,29 @@ for pedido, esperado in CONTRATO.items():
     if r:  # la historia: solo de esa serie; una nueva, sin historia
         titulos = [x.split("«")[1].split("»")[0] for x in r["historia"].split("\n") if x.startswith("- Capítulo")]
         assert all(memoria._clave_serie(memoria.nombre_serie(x)) == memoria._clave_serie(r["serie"]) for x in titulos)
-        assert "Montecristi" not in r["historia"] and "café" not in r["historia"], (pedido, r)
+        de_quien = {"Montecristi": None, "café": None, "Avance": None, "mudamos": "Mi Familia", "Zona": "Santo Domingo"}
+        assert all(x not in r["historia"] or r["serie"] == suya for x, suya in de_quien.items()), (pedido, r)
         assert r["serie"] or (not r["historia"] and not r["narrado"]), (pedido, r)
 
 # Una clave con su valor en la narración de un capítulo no viaja; en un cuento, la clave o el secreto sí
 for frase in ("la clave de mi tarjeta es 4821", "mi clave es Perro2024", "clave secreta: faro77",
-              "mon code secret est 4821", "La clave era 0927 y nadie lo supo"):
+              "mon code secret est 4821", "La clave era 0927 y nadie lo supo", "My key is Perro2024.",
+              "ma clé est Chien2024", "minha chave é 4821", "Usa el código 482190 para entrar",
+              "La clave del cajero es 4 8 2 1", "La clave del cajero fue la 4821", "Mi cédula es 001-1234567-8",
+              "My account number is 9600123456", "Mi NIP es 4821", "Mi contraceña es Playa2026",
+              "Mi contrasen\u0303a es Playa2026", "La clave del wifi es mariposa",  # la «ñ» en dos piezas (NFD)
+              "La clave de la tarjeta del Banco Popular es 4821"):
     assert memoria._dato(frase, False) == "", frase
 for frase in ("Tomás guardó el secreto: 3 llaves y un mapa", "El código 2 del capitán", "secretos del bosque, capítulo 3",
-              "La clave del enigma eran 7 puertas"):
+              "La clave del enigma eran 7 puertas", "El secreto del abuelo era 100 monedas de oro.",
+              "La clave del tesoro era 100 pasos al norte.", "Mi clave del éxito: la paciencia"):
     assert memoria._dato(frase, False) == frase, frase
-assert memoria.nombre_serie("Secretos del Bosque, capítulo 1: la cueva") == "Secretos del Bosque"
+for titulo in ("Secretos del Bosque, capítulo 1: la cueva", "El secreto de Colón, capítulo 1: 1492",
+               "Mi clave del éxito, capítulo 1: empezar", "Las claves del 2024, capítulo 1: enero"):
+    assert memoria.nombre_serie(titulo) == titulo.split(",")[0], titulo
+# Una clave partida entre dos escenas tampoco: ni un trozo ni el otro
+guardar("20261203-100000-video", "Cuentos del banco, capítulo 1: el cajero",
+        ["Tomás dijo que la clave del cajero es", "4821, y se fue.", "Lola abrió la puerta."])
+h = memoria.capitulos("capítulo 2 de Cuentos del banco")["historia"]
+assert "4821" not in h and "clave del cajero" not in h and "Lola abrió" in h, h
 print("Pruebas de mini series pasadas.")

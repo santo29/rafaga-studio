@@ -17,12 +17,21 @@ _SENSIBLE = re.compile(
     r"cart[ãa]o de cr[eé]dito|carte bancaire|api[ _-]?key|\btoken|\bsecret|"
     r"\bmi clave\b|\bclaves? (?:de|del|api|secreta)\b|\biban\b|cuenta bancaria|n[uú]mero de cuenta|seguro social",
     re.IGNORECASE)
-# En un cuento «el secreto del faro» o «la clave del enigma» son la historia; con una cifra cerca («la clave de mi
-# tarjeta es 4821», «clave secreta: faro77», «mon code secret est 4821») son un dato privado (pasó en la revisión)
-_CUENTO = _SENSIBLE.pattern.replace(r"|\bsecret|", "|").replace(r"\bclaves? (?:de|del|api|secreta)\b", r"\bclaves? api\b")
-assert r"\bsecret|" not in _CUENTO and "secreta)" not in _CUENTO  # que los dos cambios se apliquen
-_SENSIBLE_CUENTO = re.compile(_CUENTO + r"|\b(?:claves?|secret\w*|c[oó]digos?|codes?)\b(?:\W+\w+){0,4}?\s*"
-                              r"(?:\b(?:es|est|is|era|é)\b|[:=])\s*(?:\d{3,}|[^\s\d]+\d|\d+[^\W\d])", re.IGNORECASE)
+# En un cuento «el secreto del faro», «la clave del enigma» o «Mi clave del éxito» son la historia; una clave o un
+# código con su valor («la clave de mi tarjeta es 4821», «my key is Perro2024», «usa el código 482190»), o un número
+# largo (una cuenta, una cédula, un teléfono), no (pasó en las revisiones)
+_CUENTO = (_SENSIBLE.pattern.replace(r"|\bsecret|", "|").replace(r"\bmi clave\b|", "")
+           .replace(r"\bclaves? (?:de|del|api|secreta)\b", r"\bclaves? api\b"))
+assert r"\bsecret|" not in _CUENTO and "mi clave" not in _CUENTO and "secreta)" not in _CUENTO  # que se apliquen
+_VALOR = r"(?:\d(?:[ .-]?\d){3,}|[^\W\d_]+\d|\d+[^\W\d_])"  # 4821, 4 8 2 1, Perro2024, 77faro; no «100 pasos»
+_SENSIBLE_CUENTO = re.compile(
+    _CUENTO + r"|\bnip\b|passcode|contrace[ñn]a|(?<![\d.-])\d(?:[.-]?\d){7,}(?!\d)"
+    r"|\b(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?)\b(?:[ ]+\w+){0,4}?[ ]*"
+    rf"(?:\b(?:es|era|fue|son|est|is|was|é)\b|[:=])[ ]*(?:\b(?:la|el|the|le|a|o)[ ]+)?{_VALOR}"
+    rf"|\b(?:claves?|c[oó]digos?|codes?|keys?|cl[eé]s?|chaves?)[ ]+(?!(?:19|20)\d\d\b){_VALOR}"
+    r"|\b(?:claves?|c[oó]digos?|keys?|cl[eé]s?|chaves?)[ ]+(?:\w+[ ]+){0,2}(?:wi-?fi|correo|e-?mail|banco|cajero|"
+    r"tarjeta|cuenta|celular|tel[eé]fono|instagram|facebook|whatsapp|bank|card|account|phone)\b",  # sin valor también
+    re.IGNORECASE)  # (con valor antes que sin él: _cruza mira hasta dónde llega)
 # 13 a 19 cifras seguidas, con espacios, puntos o guiones: tarjeta o cuenta (un teléfono tiene menos). Cuatro años
 # seguidos (2023 2024 2025 2026) no son una tarjeta: ninguna empieza por 19 ni por 20
 _TARJETA = re.compile(r"(?<!\d)(?!(?:(?:19|20)\d\d[ .,-]*){4})(?:\d[ .-]?){13,19}")
@@ -118,11 +127,19 @@ def _dato(valor, estricto: bool = True) -> str:
     """Un título, un pedido o una narración guardados, en una línea; "" si llevan una tarjeta o una clave: eso no viaja
     a la IA. estricto=False, para los guiones de una serie: «el secreto del bosque» o «la clave del enigma» son parte
     del cuento; una contraseña, un PIN o un número de cuenta, no (la narración puede ser la que escribió el usuario)."""
-    valor = " ".join(valor.split()) if isinstance(valor, str) else ""
+    valor = unicodedata.normalize("NFC", " ".join(valor.split())) if isinstance(valor, str) else ""  # «ñ» pegada
     secreto = sensible(valor) if estricto else bool(_SENSIBLE_CUENTO.search(valor) or _TARJETA.search(valor)
                                                      or _TOKEN.search(valor)
                                                      or any(claves.candidatos(p) for p in valor.split()))
     return "" if secreto else valor
+
+
+def _cruza(a: str, b: str) -> bool:
+    """Si un dato privado empieza en una escena y sigue en la siguiente: «…la clave del cajero es» | «4821, y se fue»
+    (pasó en la revisión: cada trozo pasaba el filtro y en la historia quedaban juntos)."""
+    a, b = (unicodedata.normalize("NFC", x) for x in (a, b))
+    return any(m.start() < len(a) < m.end() for patron in (_SENSIBLE_CUENTO, _TARJETA, _TOKEN)
+               for m in patron.finditer(f"{a} {b}"))
 
 
 # ---------- Mini series: lo que ya pasó, para que la IA siga capítulo a capítulo ----------
@@ -146,6 +163,9 @@ _PROXIMO = re.compile(rf"\b(?:siguiente|proximo|nuevo|otro|next|new|another|proc
 _EMPIEZA = re.compile(rf"\b(?:empieza|empezar|empecemos|comienza|comenzar|inicia|iniciar|start|begin)\b(?:\s+\w+){{0,3}}?"
                       rf"\s+{_MINI}\b|\b(?:una|une|uma|nueva|new|nouvelle|nova)\s+{_MINI}\b|\ba\s+mini ?series?\b")
 # (en portugués «a minissérie» es «la minissérie»: no empieza nada)
+# Pide seguir sin decir capítulo: si no encuentra la serie, generar lo avisa en vez de empezar una nueva
+_CONTINUA = re.compile(r"\b(?:sigue (?:con|mi|tu|su|el|la)|seguir con|continua|continuar|continuacion|continue|"
+                       r"continuation|secuela|sequel)\b")
 _ORDINALES = {"primer": 1, "primero": 1, "primera": 1, "segundo": 2, "segunda": 2, "tercer": 3, "tercero": 3,
               "tercera": 3, "cuarto": 4, "cuarta": 4, "quinto": 5, "quinta": 5, "sexto": 6, "sexta": 6, "septimo": 7,
               "septima": 7, "octavo": 8, "octava": 8, "noveno": 9, "novena": 9, "decimo": 10, "decima": 10,
@@ -206,11 +226,14 @@ def _numero_pedido(norma: str) -> int | None:
 
 def _sueltos(norma: str) -> set[int]:
     """Lo que se manda hacer sin la palabra capítulo: «el 2 quedó genial, ahora haz el 3», «now make the third». Solo
-    tras un verbo de hacer: «que el tercer personaje sea un lobo» o «para el 25 de diciembre» no lo son."""
+    tras un verbo de hacer: «que el tercer personaje sea un lobo» o «para el 25 de diciembre» no lo son, y un ordinal
+    solo suelto: «make the third character a wolf» tampoco (pasó en la revisión)."""
     palabras = "|".join(_NUMEROS)
+    suelto = (r"(?=\s*$|\s+(?:y|e|and|por|para|please|porfa|que|con|ya|de|del|of|one|uno|ahora|now|el|la|the|"
+              rf"{_CAPITULO})\b)")
     return {int(x) if x.isdigit() else _NUMEROS[x] for x in re.findall(
-        rf"\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|make|now)\s+(?:el|the)\s+"
-        rf"(\d{{1,3}}|{palabras})\b{_DURACION}", norma)}
+        rf"\b(?:haz|hazme|haga|hagamos|crea|creame|ahora|sigue con|vamos con|dale con|dale|make|now)\s+(?:el|the)\s+"
+        rf"(\d{{1,3}}\b{_DURACION}|(?:{palabras})\b{suelto})", norma)}
 
 
 def _nombra(clave: str, norma: str, estricto: bool = False) -> bool:
@@ -223,6 +246,14 @@ def _nombra(clave: str, norma: str, estricto: bool = False) -> bool:
              rf"{_MINI}|serie|series|secuela|sequel|continua|continuar|continuacion|continue|continuation")
     return bool(re.search(rf"\b(?:{junto})\s+(?:(?:de|del|of|du|do|da|des)\s+)?(?:(?:el|la|los|las|the|le|les|l|o|a|os|"
                           rf"as)\s+)?{clave}\b|\b{clave}\s+(?:{_CAPITULO}|{_PARTE}\s+\d)", norma))
+
+
+def _en_titulo(proyecto: dict, clave: str) -> int | None:
+    """El capítulo que dice el título, si la palabra va justo tras el nombre de la serie o al principio («El Faro,
+    capítulo 2: …», «Capítulo 1: La Casa Azul»); 0 si no lleva número. None si no es un capítulo: «El Faro: tráiler
+    del capítulo 3» no es el capítulo 3 de El Faro (pasó en la revisión)."""
+    titulo = _clave_serie(proyecto.get("titulo"))
+    return _numero_pedido(titulo) or 0 if re.match(rf"(?:{re.escape(clave)}\s+)?{_CAPITULO}\b", titulo) else None
 
 
 def _guion(proyecto: dict) -> dict:
@@ -255,8 +286,8 @@ def capitulos(pedido: str) -> dict | None:
         return None
     pedido_n, proximo = _numero_pedido(norma), bool(_PROXIMO.search(norma))
     nueva = {"serie": "", "numero": 1, "historia": "", "narrado": False}
-    mini = re.search(rf"\b{_MINI}\b", norma)
-    if _EMPIEZA.search(norma) and (pedido_n or 1) == 1:
+    mini, sigue = re.search(rf"\b{_MINI}\b", norma), bool(proximo or _CONTINUA.search(norma))
+    if _EMPIEZA.search(norma) and (pedido_n or 1) == 1 and not sigue:  # no «sigue mi nueva mini serie El Faro»
         return nueva
     # Una serie: los videos con su nombre al principio del título. Con la marca de capítulo (su serie guardada o la
     # palabra capítulo en el título) basta nombrarla; sin ella, «Café dominicano: del campo a tu taza» no es una serie
@@ -268,21 +299,25 @@ def capitulos(pedido: str) -> dict | None:
         guardada = nombre_serie(p.get("serie"))
         if p.get("tipo") == "video" and (nombre := guardada or nombre_serie(p.get("titulo"))):
             series.setdefault(_clave_serie(nombre), (nombre, []))[1].append(p)
-            if guardada or re.search(rf"\b{_CAPITULO}\b", _norma(p.get("titulo"))):
+            if guardada or _en_titulo(p, _clave_serie(nombre)) is not None:
                 marcadas.add(_clave_serie(nombre))
-    elegida = (max((c for c in marcadas if _nombra(c, norma)), key=len, default=None)
+    # La pegada a capítulo antes que la más larga: en «capítulo 3 de El Faro para mi familia» es El Faro, no la serie
+    # «Mi Familia» (pasó en la revisión: la historia y el capítulo nuevo iban a Mi Familia)
+    nombradas = [c for c in marcadas if _nombra(c, norma)]
+    elegida = (max([c for c in nombradas if _nombra(c, norma, estricto=True)] or nombradas, key=len, default=None)
                or max((c for c in series if ((pedido_n or 0) > 1 or (mini and pedido_n is None))
                        and _nombra(c, norma, estricto=True)), key=len, default=None))
     if elegida is None:
-        if (pedido_n == 1 and (mini or re.search(r"\bseries?\b", norma))) or (mini and not pedido_n and not proximo):
+        if (pedido_n == 1 and (mini or re.search(r"\bseries?\b", norma))) or (mini and not pedido_n and not sigue):
             return nueva  # «el capítulo 1 de Cien años de soledad», sin serie, es un video suelto
-        return {**nueva, "numero": pedido_n} if mini else None  # «un nuevo capítulo para el café», sin aviso
+        # «continúa mi mini serie X» sin encontrar X: generar lo avisa; «un nuevo capítulo para el café», sin aviso
+        return {**nueva, "numero": pedido_n} if mini else None
     serie, videos = series[elegida]
     hechos, sin_numero = {}, []  # número → el video más nuevo de ese capítulo (si se rehízo, cuenta el último)
     for p in videos:
         guardado = p.get("capitulo")  # proyecto.json lo puede tocar cualquiera: solo de 1 a 999
         if not (isinstance(guardado, int) and not isinstance(guardado, bool) and 0 < guardado < 1000):
-            guardado = _numero_pedido(_norma(p.get("titulo")))  # el que dice su título («…, capítulo 2: …»)
+            guardado = _en_titulo(p, elegida)  # el que dice su título («…, capítulo 2: …»)
         if guardado:
             hechos[guardado] = p
         elif not hechos:  # sin número, cuenta por su orden solo antes del primer capítulo numerado: «Samaná: 5 playas»,
@@ -290,8 +325,9 @@ def capitulos(pedido: str) -> dict | None:
     primero = min(hechos, default=len(sin_numero) + 1)  # antes del 2 cabe uno: si se rehízo, el último
     for i, p in enumerate(sin_numero[max(0, len(sin_numero) - primero + 1):], 1):
         hechos[i] = p
-    if pedido_n in hechos and (proximo or max(hechos) + 1 in _sueltos(norma)):  # «el 2 quedó genial, ahora haz el 3»
-        pedido_n = max(hechos) + 1
+    mas = [x for x in _sueltos(norma) if x > (pedido_n or 0)]  # «el 2 quedó genial, ahora haz el 3»: el 3
+    if pedido_n in hechos and (proximo or mas):
+        pedido_n = min(mas) if mas else max(hechos) + 1
     elif pedido_n == 1:  # el 1 no sigue a nada: «haz El guardián del faro, capítulo 1» no es de «El Faro»
         return nueva
     numero = pedido_n or max(hechos) + 1
@@ -299,8 +335,13 @@ def capitulos(pedido: str) -> dict | None:
     lineas, queda, narrado = [], HISTORIA, False
     for k, n in enumerate(antes):
         escenas = [e for e in _guion(hechos[n]).get("escenas", []) if isinstance(e, dict)]
-        dicho = " ".join(filter(None, (_dato(e.get("narracion"), False) or _dato(e.get("texto_pantalla"), False)
-                                       for e in escenas)))  # lo que se dijo; sin voz, lo que se leía en pantalla
+        textos = [_dato(e.get("narracion"), False) or _dato(e.get("texto_pantalla"), False)  # sin voz, la pantalla
+                  for e in escenas]
+        crudos = [" ".join(str(e.get("narracion") or e.get("texto_pantalla") or "").split()) for e in escenas]
+        for i in range(len(crudos) - 1):  # una clave partida entre dos escenas: fuera las dos
+            if _cruza(crudos[i], crudos[i + 1]):
+                textos[i] = textos[i + 1] = ""
+        dicho = " ".join(filter(None, textos))
         linea = f"- Capítulo {n}: «{recortar(_dato(hechos[n].get('titulo'), False), 120)}»"
         if len(linea) + 30 > queda:
             lineas.append(f"- (y {len(antes) - k} capítulos antes)")

@@ -931,13 +931,26 @@ try:
              "hashtags": []}]}]
     # «Nueva conversación»: vuelve la portada y la de antes no se borra: pasa entera, con las claves tapadas, a su
     # historial en datos/conversaciones/ (y lo hecho sigue en su carpeta)
-    inicio, antes = chat.inicio, [m["texto"] for m in chat.historial]
+    inicio, antes = chat.inicio, json.loads(json.dumps(chat.historial))
     chat.nueva_conversacion()
     assert chat.historial == [] and chat.chat.mensajes() == [] and chat.galeria.isVisible() and chat.vigia.isActive()
     assert not guardado.exists() and cartel.is_file()
     historial = (guardado.parent / "conversaciones" / f"{inicio}.jsonl").read_text(encoding="utf-8")
-    assert [json.loads(l)["texto"] for l in historial.splitlines()] == list(map(pagina_director.tapar, antes))
+    # Cada mensaje entero (adjuntos, tarjetas, plan…), solo con el texto y el plan tapados
+    esperado = [{**m, "texto": pagina_director.tapar(m["texto"])} for m in antes]
+    for m in esperado:
+        if "plan" in m:
+            m["plan"] = [pagina_director.tapar(p) for p in m["plan"]]
+    assert [json.loads(l) for l in historial.splitlines()] == esperado
     assert clave not in historial and "1111 1111" not in historial and len(antes) >= 5
+    assert any(m.get("resultados") for m in esperado) and any(m.get("adjuntos") for m in esperado)
+    # Lo que tapar no reconocía: una tarjeta o una clave pegadas a un punto y un token JWT; un archivo sigue entero
+    assert pagina_director.tapar("Mi tarjeta: 4111 1111 1111 1111.Gracias") == "Mi tarjeta: •••.Gracias"
+    assert pagina_director.tapar(f"{clave}.Hola") == "•••.Hola"
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123DEF456ghi789"
+    assert pagina_director.tapar(f"token {jwt} listo") == "token ••• listo"
+    archivo_suelto = "sigue con rafaga-director-abc123def456ghi789.MP4 y video_final_escena_01.mp4"
+    assert pagina_director.tapar(archivo_suelto) == archivo_suelto
     # Pasado MAX_GUARDADOS, los de antes salen de director.json pero no se pierden: van al historial de la misma
     # conversación, que sigue llamándose igual al abrir la app otra vez
     maximo = pagina_director.MAX_GUARDADOS
@@ -963,6 +976,32 @@ try:
     chat._archivar = _archivar
     chat.nueva_conversacion()
     assert chat.historial == [] and len(historial.read_text(encoding="utf-8").splitlines()) == maximo + 5
+    # Si el historial no se puede escribir, los de más se quedan en director.json y, al abrir la app otra vez, se
+    # cargan y pasan al historial en cuanto se pueda: nada se pierde por cerrar la app entre medias
+    chat.historial = [{"rol": "usuario", "texto": f"otro {n}"} for n in range(maximo + 3)]
+    chat._archivar = lambda mensajes: (_ for _ in ()).throw(OSError("bloqueado"))
+    chat._guardar()
+    chat._archivar = _archivar
+    assert len(pagina_director.cargar_conversacion(guardado)) == maximo + 3
+    otra = PaginaDirector(abrir_diseno=disenados.append)
+    otra.restaurar(guardado)
+    otra._guardar()
+    historial = guardado.parent / "conversaciones" / f"{chat.inicio}.jsonl"
+    archivados = [json.loads(l)["texto"] for l in historial.read_text(encoding="utf-8").splitlines()]
+    assert otra.inicio == chat.inicio and archivados == ["otro 0", "otro 1", "otro 2"]
+    assert len(pagina_director.cargar_conversacion(guardado)) == maximo
+    # Un mensaje largo (9.000 letras) se guarda, se carga y pasa al historial entero, sin cortarse
+    largo = "Escena " + "x" * 9000
+    otra.historial.append({"rol": "usuario", "texto": largo, "hecho": largo})
+    otra._guardar()
+    otra.cerrar()
+    otra = PaginaDirector(abrir_diseno=disenados.append)
+    otra.restaurar(guardado)
+    assert otra.historial[-1]["texto"] == largo == otra.historial[-1]["hecho"]
+    otra.nueva_conversacion()
+    lineas = historial.read_text(encoding="utf-8").splitlines()
+    assert len(lineas) == maximo + 4 and json.loads(lineas[-1])["texto"] == largo
+    otra.cerrar()
 finally:
     director.dirigir = _dirigir
     comun.Reproductor.al_editar, comun.VisorImagen.al_disenar = _editar, _disenar

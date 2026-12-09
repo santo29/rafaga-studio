@@ -39,9 +39,13 @@ ARCHIVOS = "\n\nArchivos que te doy: "  # lo que sigue en el pedido es la lista 
 # (su texto va en el pedido, ver texto_adjunto; un PDF no, que leerlo pediría otra dependencia)
 TIPOS_ADJUNTOS = "*.png *.jpg *.jpeg *.webp *.mp4 *.mov *.webm *.mp3 *.wav *.m4a *.txt *.md"
 TEXTOS = {".txt", ".md"}
-# Lo que la memoria del estudio no guarda (una clave larga, un número de tarjeta) y no es parte de una ruta: así
-# director.json no lo deja escrito y los archivos de la conversación («sigue con ese video») siguen valiendo
-_SECRETO = re.compile(rf"(?<![\\/.])(?:{memoria._TOKEN.pattern}|{memoria._TARJETA.pattern})(?![\w\\/-]|\.\w)")
+# Lo que la memoria del estudio no guarda (una clave larga, un número de tarjeta, un token JWT) y no es parte de una
+# ruta: así director.json y el historial no lo dejan escrito y los archivos de la conversación («sigue con ese video»)
+# siguen valiendo. Solo cuenta como archivo una extensión conocida: «4111 1111 1111 1111.Gracias» se tapa
+_EXTENSIONES = (r"\.(?:png|jpe?g|webp|gif|bmp|svg|mp4|mov|webm|mkv|avi|mp3|wav|m4a|ogg|flac|aac|txt|md|json|pdf|zip|"
+                r"srt|vtt)\b")
+_SECRETO = re.compile(rf"(?<![\\/.])(?:(?<![\w-])eyJ[\w-]{{10,}}\.[\w-]+\.[\w-]*|{memoria._TOKEN.pattern}|"
+                      rf"{memoria._TARJETA.pattern})(?![\w\\/-]|(?i:{_EXTENSIONES}))")
 ICONOS_TIPO = {"imagen": "image", "diseno": "palette", "video": "clapperboard", "audio": "music", "serie": "rabbit",
                "archivo": "file-text"}
 # Piezas que se mueven a la vez en una página (GIF o el MP4 de la elegida del carrusel): cada una es un decodificador.
@@ -1042,12 +1046,12 @@ def cargar_conversacion(archivo) -> list[dict]:
     except (OSError, ValueError, RecursionError, TypeError, KeyError):
         return []
     limpios = []
-    for m in mensajes[-MAX_GUARDADOS:] if isinstance(mensajes, list) else []:
+    for m in mensajes if isinstance(mensajes, list) else []:  # todos: los que no pasaron al historial también
         if not isinstance(m, dict) or m.get("rol") not in ("usuario", "director") or not isinstance(m.get("texto"), str):
             continue
-        limpio = {"rol": m["rol"], "texto": m["texto"][:6000]}
+        limpio = {"rol": m["rol"], "texto": m["texto"]}  # enteros: el historial no puede guardar un trozo
         if isinstance(m.get("hecho"), str):
-            limpio["hecho"] = m["hecho"][:6000]
+            limpio["hecho"] = m["hecho"]
         for clave, maximo in (("plan", 20), ("hechas", 10), ("fallidas", 10)):
             if valor := _textos(m.get(clave), maximo):
                 limpio[clave] = valor

@@ -9,7 +9,11 @@ All notable changes to Ráfaga Studio are documented in this file.
 - "New conversation" with the Director no longer deletes the conversation you leave: it is kept whole, with
   keys and card numbers masked, in `datos/conversaciones/` on your PC, and the messages beyond the last 100
   go there too instead of being forgotten. If it can't be saved there, the conversation stays on screen and
-  the studio says why. There is no screen yet to open old conversations inside the app.
+  the studio says why, and messages that could not be moved there are loaded again the next time the app
+  opens. Long messages are no longer cut to 6,000 characters when the app reopens. A card number or key
+  stuck to a period ("...1111.Thanks") and JWT tokens are now masked as well. There is no screen yet to
+  open old conversations inside the app, and two copies of the app open at once can still overwrite each
+  other's conversation.
 - Your Modal cloud now animates up to three scenes of a video at the same time, while the voices and images of the
   next scenes are made. Before, each scene waited for the one before it: in two videos of 8 scenes made on
   2026-12-08, each scene took about 95 seconds in Modal, about 12 of the 15 minutes of each video. With three at a

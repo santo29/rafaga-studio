@@ -2,7 +2,7 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
-## Unreleased
+## 1.4.0 (2026-12-09)
 
 ### Changed
 

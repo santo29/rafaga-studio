@@ -67,6 +67,7 @@ def _apuntada(proveedor: str):
     def envolver(funcion):
         @functools.wraps(funcion)
         def con_actividad(c: dict, estilo: str, letra: str | None, segundos: int) -> bytes:
+            guardia.sin_cerrar()  # cerrando la app (mientras se escribía la letra): la canción ya no se pide
             try:
                 datos = funcion(c, estilo, letra, segundos)
             except Exception as e:

@@ -701,24 +701,16 @@ def clips_hablados(guion: dict, carpeta: Path, formato: str, aviso: Callable[[st
     solo del texto): se hace aquí, con el nombre que montar ya busca. quien: quien las hace, fijado al empezar el
     trabajo (lo que se preguntó). cobrados: se le añaden las escenas cobradas sin llegar (montar no las paga otra vez)."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
-    from . import render_edicion
     n, fallos, pagados, segundos = min(len(guion["escenas"]), MAX_HABLADAS), {}, 0, 0.0
     quien = quien or proveedor_voz() or "gemini"
     # El servicio dijo que no tiene saldo: las escenas que aún no salieron ni se piden (fallarían igual). Las que ya
     # iban a la vez (hasta 3) reciben su «no» también: no cobra
     sin_saldo = []
 
-    def si_cierras():
-        """Cerraste la app a mitad («Cerrar igual», app.closeEvent): nada más se pide. Python haría antes de salir todas
-        las escenas en cola (y montar, las de respaldo): se cobrarían, nadie las vería y la app no se dejaría abrir
-        hasta acabarlas (su candado, app.una_sola_copia)."""
-        if render_edicion._cerrando.is_set():
-            raise RuntimeError(t("Cancelado: la app se está cerrando."))
-
     def uno(i: int, e: dict) -> Path:
         if sin_saldo:
             raise sin_saldo[0]
-        si_cierras()
+        guardia.sin_cerrar()  # cerraste la app a mitad: las que esperaban en la cola ya no se piden
         ref = referencia  # Gemini: la foto es solo el sujeto que debe mantener; Kling y Seedance: la 1ª escena
         if (quien == "kling" or (quien == "seedance" and referencia)) and not (referencia and i == 0):
             ref = carpeta / f"video_final_imagen_{i:02d}.png"  # arrancan en la imagen de SU escena
@@ -728,7 +720,7 @@ def clips_hablados(guion: dict, carpeta: Path, formato: str, aviso: Callable[[st
                                                       f"{guion['estilo_visual']}", *video.FORMATOS[formato], ref)
                 except ia.Cobrado as error:  # se cobró la imagen, no el video (ni se pidió): no cuenta como clip
                     raise RuntimeError(str(error)) from error
-                si_cierras()  # cerraste mientras se hacía la imagen: el video, que es lo caro, ya no
+                guardia.sin_cerrar()  # cerraste mientras se hacía la imagen: el video, que es lo caro, ya no
         try:
             return ia.video_hablado(prompt_hablado(e, guion), formato, carpeta / f"video_final_hablado_{i:02d}.mp4",
                                     ref, quien)
@@ -752,6 +744,7 @@ def clips_hablados(guion: dict, carpeta: Path, formato: str, aviso: Callable[[st
             try:
                 clip = listo.result()
                 pagados, segundos = pagados + 1, segundos + video.duracion(clip)
+                guardia.sin_cerrar()  # cerrando la app: ya pagada, pero sus subtítulos ya no se hacen
                 aviso(t("Escena {n} de {total}: subtítulos…", n=i + 1, total=n), 0.08 + 0.6 * len(hechos) / n)
                 # Mientras el servicio hace las demás, aquí se ponen los subtítulos de esta.
                 hechos[i] = escena_hablada(clip, guion["escenas"][i]["narracion"], formato,
@@ -764,7 +757,7 @@ def clips_hablados(guion: dict, carpeta: Path, formato: str, aviso: Callable[[st
                 fallos[i] = texto_de_error(error)  # el de httpx, en claro (venía en inglés con un enlace)
             aviso(t("Escenas animadas con voz: {hechas} de {total}", hechas=len(hechos) + len(fallos), total=n),
                   0.08 + 0.6 * (len(hechos) + len(fallos)) / n)
-    si_cierras()  # las que no salieron no pasan a montar, que las pagaría por su camino de respaldo
+    guardia.sin_cerrar()  # las que no salieron no pasan a montar, que las pagaría por su camino de respaldo
     if fallos:  # una sola nota: si falla la clave, fallan todas por lo mismo. Sin decir «fotos»: con tu nube Modal
         # (claves.por_trabajo) esas escenas se mueven igual; las que quedan quietas lo dice el montaje
         notas.append(t("Las escenas {lista} no salieron animadas con voz ({causa}). Van con su imagen y narración, "
@@ -922,6 +915,7 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
 
     try:
         for i, e in enumerate(guion["escenas"]):
+            guardia.sin_cerrar()  # cerraste la app a mitad: la escena siguiente ya no se hace (ni se paga)
             paso = desde + (hasta - desde) * i / n
             if i in (hablados or {}):
                 en_cola.append((i, None, None, None, hablados[i]))
@@ -941,6 +935,7 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                 except Exception as error:
                     if not es_eleven(quien):
                         raise
+                    guardia.sin_cerrar()  # cerrando la app: ni la voz gratis en su lugar
                     sin_eleven = True  # sin saldo a mitad: lo ya pagado no se tira, y no se insiste con cada escena
                     nota = t("ElevenLabs falló en la escena {n} ({causa}). El resto va con la voz gratis.", n=i + 1,
                              causa=texto_de_error(error))

@@ -5,9 +5,10 @@ import os
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLockFile, QProcess, Qt, QTimer, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLockFile, QProcess, Qt, QThreadPool, QTimer, QTranslator
 from PySide6.QtGui import QColor, QFont, QIcon, QImageReader, QKeySequence, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QComboBox, QFrame,
                                QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QMainWindow,
@@ -18,8 +19,8 @@ from motor import claves, diseno_ia, guardia, idioma
 from motor.idioma import t
 from ui import iconos, legal
 from ui.brillo import Brillo
-from ui.comun import (AvisosLegibles, boton, ESTILO, EstiloApp, etiqueta, mensaje, NOMBRES_FORMATO, Reproductor,
-                      SelectorModelo, VisorImagen)
+from ui.comun import (AvisosLegibles, boton, ESTILO, EstiloApp, etiqueta, mensaje, NOMBRES_FORMATO, PaginaTrabajo,
+                      Reproductor, SelectorModelo, VisorImagen)
 from ui.linea_tiempo import render
 from ui.paginas.anuncios import PaginaAnuncios
 from ui.paginas.cabina import PaginaCabina
@@ -60,7 +61,7 @@ def una_sola_copia(carpeta, reinicio=False):
     """El candado de datos/: una sola copia de la app abierta a la vez. Con dos, cada una guardaba encima de la otra la
     conversación del Director (director.json) y lo demás de datos/. Devuelve el candado, o None si otra copia lo tiene.
     Se suelta cuando el proceso termina de verdad (atexit), no al cerrar la ventana: un trabajo que sigue (las escenas
-    que hablan van en hilos que Python espera al salir) aún escribe en datos/. Tras cambiar de idioma (reinicio) la copia
+    que hablan van en hilos que Python espera al salir) aún escribe en datos/. Salvo con «Cerrar igual»: ver salir. Tras cambiar de idioma (reinicio) la copia
     vieja aún se está cerrando: se la espera. El de una copia que se cerró de golpe se toma: su proceso ya no existe, o
     el archivo tiene más de 30 s (staleLockTime de Qt) y nadie lo tiene abierto. Uno abierto nunca: Windows no deja."""
     try:
@@ -77,6 +78,22 @@ def una_sola_copia(carpeta, reinicio=False):
     if candado.error() != QLockFile.LockError.LockFailedError:
         return candado  # sin poder escribir el candado (sin permiso, disco lleno) la app abre como antes
     return None  # ponytail: una carpeta que deja crear pero no borrar (permisos) aún bloquearía; nadie la pone así
+
+
+def salir(codigo: int, candado: QLockFile) -> None:
+    """Al terminar la app. Si cerraste con un trabajo a medias y dijiste «Cerrar igual» (guardia.cerrando), sus hilos no
+    se esperan: Python esperaría a los que no son de fondo (los clips que hablan, la cola de un Space de Hugging Face,
+    una llamada de pago que no se puede cortar) antes de soltar el candado, y la app no se dejaría abrir hasta acabar;
+    y uno de una página aún vivo tumbaba el proceso al salir. Lo de salir, a mano: con un hilo de Qt vivo, los atexit
+    de PySide cortan el proceso a mitad (código 127). Los ffmpeg del editor ya los paró el cierre (render.cancelar).
+    Solo se espera, ya sin ventana y con el candado suelto, al video de pago que estaba a medias (guardia.hasta_acabar):
+    que borre lo que guardó en su servicio y apunte su gasto. Lo que escribe en datos/ lleva su cerrojo entre procesos."""
+    if not guardia.cerrando.is_set():
+        sys.exit(codigo)  # el candado se suelta al terminar el proceso (ver una_sola_copia)
+    QThreadPool.globalInstance().waitForDone(2000)  # como al salir (ui/paginas/director.py): nada a medias
+    candado.unlock()  # ya se puede volver a abrir
+    guardia.esperar_a_medias(1000)  # la llamada de Gemini Omni dura hasta 900 s, más lo de borrar
+    os._exit(codigo)
 
 
 class Ventana(QMainWindow):
@@ -126,6 +143,7 @@ class Ventana(QMainWindow):
                    (f"🔑  {t('Claves de IA')}", self.claves),
                    (f"🔌  {t('Conexión MCP')}", PaginaMCP()), (f"🛡️  {t('Ráfaga Guardia')}", self.guardia)]
         self.orden = [p for _, p in paginas]  # para ir a una página sin contar posiciones
+        self.nombres = {p: n.split("  ", 1)[-1] for n, p in paginas}  # sin su emoji: para nombrarla al cerrar
         # «Conectar más modelos…» del selector «Modelo de video» (Director y Crear) lleva a «Claves de IA»
         SelectorModelo.ir_a_claves = lambda: self.ir_a(self.orden.index(self.claves))
         # El menú se desplaza solo si no cabe: así la ventana entra en pantallas de portátil (768 px de alto)
@@ -290,6 +308,14 @@ class Ventana(QMainWindow):
                 self, t("Está trabajando"), t("El Director está haciendo un trabajo. Si cierras, se pierde lo que "
                                               "lleva. ¿Cerrar igual?")) != QMessageBox.Yes:
             return e.ignore()
+        # Crear con IA, Anuncios, Música, Dibujos animados, Shorts o la Cabina con su trabajo en marcha: sin cortarlo,
+        # seguía solo después de cerrar, pidiendo (y cobrando) lo que faltaba, y la app no se dejaba abrir hasta acabar
+        trabajando = [p for p in self.orden if isinstance(p, PaginaTrabajo) and p.tarea and p.tarea.isRunning()]
+        if trabajando and QMessageBox.question(self, t("Está trabajando"), t(
+                "Hay un trabajo en marcha en {paginas}. Si cierras, se pierde lo que lleva y lo que falta ya no se "
+                "pide. Lo que ya se estaba haciendo en un servicio de pago puede cobrarse igual. ¿Cerrar igual?",
+                paginas=", ".join(self.nombres[p] for p in trabajando))) != QMessageBox.Yes:
+            return e.ignore()
         # cerrar a medias dejaría ffmpeg exportando solo y un «tmp-…mp4» en Videos
         if self.edicion.tareas and QMessageBox.question(
                 self, t("Está trabajando"), t("El editor de video está exportando o preparando algo. ¿Cancelarlo y "
@@ -298,9 +324,18 @@ class Ventana(QMainWindow):
         # un diseño o un video sin guardar se perdería al cerrar
         if not (self.diseno._descartar_ok() and self.edicion._descartar_ok()):
             return e.ignore()
-        if self.director.ocupado() and hasattr(r := render(), "cancelar"):
-            r.cancelar()  # el ffmpeg del editor que esté usando el Director: así su trabajo termina enseguida
+        if self.director.ocupado() or trabajando:
+            for pagina in trabajando:
+                pagina.tarea.blockSignals(True)  # que no salga «No se pudo terminar» al cerrar
+                if (parar := getattr(pagina, "detener", None)) is not None:
+                    parar.set()  # la Cabina grabando: la toma se para y se guarda, como con «Parar»
+            guardia.cerrando.set()  # lo que falta de esos trabajos ya no se pide (guardia.sin_cerrar)
+            if hasattr(r := render(), "cancelar"):
+                r.cancelar()  # el ffmpeg del editor que esté usando el Director: así su trabajo termina enseguida
         self.director.cerrar()
+        hasta = time.monotonic() + 10  # un plazo para todas: una llamada de pago a medias no se puede parar
+        for pagina in trabajando:
+            pagina.tarea.wait(max(0, int((hasta - time.monotonic()) * 1000)))  # pasado el plazo, se sale sin ella (salir)
         if self.edicion.tareas:
             for tarea in self.edicion.tareas:
                 tarea.blockSignals(True)  # que no salga «No se pudo terminar» al cerrar
@@ -391,4 +426,4 @@ if __name__ == "__main__":
     # Cada servicio conectado, comprobado en segundo plano al abrir (aquí y no en la ventana: las pruebas la crean sin
     # red): así un trabajo avisa ANTES de empezar si Gemini se quedó sin saldo, y «Claves de IA» enseña su estado
     ventana.claves.comprobar_ahora(al_abrir=True)
-    sys.exit(app.exec())  # el candado se suelta al terminar el proceso (ver una_sola_copia)
+    salir(app.exec(), candado)

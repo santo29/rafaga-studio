@@ -48,7 +48,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QImage, QImageReade
                            QPainterPathStroker, QPen, QRegion)
 from PySide6.QtWidgets import QGraphicsScene
 
-from . import diseno, edicion, seguro, video
+from . import diseno, edicion, guardia, seguro, video
 from .idioma import porcentaje, t
 
 VERSION = 6  # súbela si cambia cómo se hace un tramo o una capa: la caché vieja deja de valer
@@ -250,7 +250,8 @@ _PROXY = 640  # lado corto del proxy: el alto de la vista previa
 _proxies = queue.Queue()  # (video, proxy) por hacer
 _en_curso = []  # [ffmpeg, temporal] del proxy que se está haciendo: se para al cerrar la app
 _procesos = set()  # los ffmpeg de _correr en marcha: cancelar() los para
-_cerrando = threading.Event()  # al salir: ni uno más (su ffmpeg seguiría solo, escribiendo un tmp-…)
+# al salir: ni uno más (su ffmpeg seguiría solo, escribiendo un tmp-…). La misma señal que corta lo de pago
+_cerrando = guardia.cerrando
 
 
 def _proxy(entrada: Path, cache: Path) -> Path:

@@ -9,7 +9,7 @@ from typing import Callable
 
 import yt_dlp
 
-from . import claves, ia, memoria, seguro, video
+from . import claves, guardia, ia, memoria, seguro, video
 from .idioma import actual, IDIOMAS, porcentaje, t, texto_de_error
 
 PROYECTOS = Path(__file__).resolve().parent.parent / "datos" / "proyectos"
@@ -348,6 +348,7 @@ def generar(url: str, formato: str = "9:16", modo: str = "recortar", cantidad: i
     ia.repasar(clips, ("titulo", "descripcion", "hashtags"), notas=avisos)  # lo que se publica, sin faltas
 
     for i, c in enumerate(clips, 1):
+        guardia.sin_cerrar()  # cerrando la app: el short siguiente ya no se monta
         aviso(t("Montando short {n} de {total}…", n=i, total=len(clips)), 0.55 + 0.43 * (i - 1) / max(len(clips), 1))
         c["archivo"] = str(video.recortar(original, c["inicio"], c["fin"], formato, modo, palabras,
                                           carpeta / f"short_{i:02d}.mp4"))

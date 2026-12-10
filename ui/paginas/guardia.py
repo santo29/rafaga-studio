@@ -481,6 +481,8 @@ class PaginaGuardia(QWidget):
         """Al cerrar la app: un hilo vivo al salir la tumbaría. La revisión es rápida; una explicación de la IA puede
         tardar, pero tiene su propio plazo."""
         self.reloj.stop()
+        if self._bandeja:
+            self._bandeja.hide()  # si la app aún tarda en salir (app.salir), su icono no se queda en la bandeja
         for hilo in (self.tarea, *self._hilos.values()):
             if hilo:
                 hilo.blockSignals(True)

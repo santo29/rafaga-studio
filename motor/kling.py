@@ -72,7 +72,8 @@ def _crear(url: str, cabecera: dict, cuerpo: dict) -> httpx.Response:
     from . import ia
     for intento in range(REINTENTOS):
         if intento:
-            time.sleep(PAUSA * 2 ** intento)
+            guardia.cerrando.wait(PAUSA * 2 ** intento)
+            guardia.sin_cerrar()  # cerrando la app: no se crea la tarea (de pago) en otro intento
         try:
             r = httpx.post(url, headers=cabecera, json=cuerpo, timeout=120)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:  # no llegó: ni tarea ni cobro
@@ -120,7 +121,8 @@ def _esperar(url: str, cabecera: dict) -> dict:
     """La tarea cuando termina, o {} si no termina dentro de PLAZO. Un corte de red de un momento no la pierde."""
     limite = time.monotonic() + PLAZO
     while time.monotonic() < limite:
-        time.sleep(ESPERA)
+        if guardia.cerrando.wait(ESPERA):  # cerrando la app: {}, sin mirar otra vez (ya se cobra)
+            break
         try:
             tarea = seguro.pedir("GET", url, headers=cabecera, plazo=30).json()["data"][0]  # plazo total: ver seguro.pedir
         except (httpx.HTTPError, ValueError, LookupError, TypeError):
@@ -138,6 +140,7 @@ def _generar(info: dict, imagen: Path, prompt: str, destino: Path, segundos: flo
     foto = base64.b64encode(imagen.read_bytes()).decode()  # en crudo, sin «data:»
     sin_saldo = None  # la respuesta de un modelo cuyo paquete se acabó (1102), por si ninguno puede
     for m in _modelos(info, voz):
+        guardia.sin_cerrar()  # cerrando la app: no se crea otra tarea con el modelo siguiente
         modelo = m["id"]
         ajustes = {"resolution": "720p", "duration": _duracion(modelo, segundos)}
         if modelo in _AJUSTE_AUDIO:
@@ -164,6 +167,8 @@ def _generar(info: dict, imagen: Path, prompt: str, destino: Path, segundos: flo
             raise RuntimeError(t("{nombre} no pudo hacer el video (no se cobró): {detalle}", nombre=NOMBRE,
                                  detalle=str(hecha.get("message") or "")[:300]))
         try:
+            if not hecha:
+                guardia.sin_cerrar()  # se dejó de esperar al cerrar la app: ese es el motivo, no «no terminó a tiempo»
             if hecha.get("status") != "succeeded":  # falló y la cobró, o no terminó a tiempo
                 raise RuntimeError(str(hecha.get("message") or t("{nombre} no terminó el video a tiempo",
                                                                   nombre=NOMBRE))[:300])

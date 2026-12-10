@@ -3,11 +3,13 @@
 servicio…), comprueba que el código de la app es el que se instaló y, si hace falta, BLOQUEA lo que gasta dinero,
 publica o se guarda en la memoria. Las reglas de este archivo deciden; la IA solo explica (explicar), nunca actúa.
 Protege Ráfaga Studio y lo que guarda dentro (tus claves, tu dinero, tus datos), no el PC entero."""
+import functools
 import hashlib
 import importlib.machinery
 import json
 import os
 import re
+import threading
 import time
 import traceback
 import uuid
@@ -267,9 +269,49 @@ def mensaje_bloqueo() -> str:
              "página «Ráfaga Guardia» de la app.", motivo=motivo)
 
 
+# Cerraste la app a mitad de un trabajo y dijiste «Cerrar igual» (app.closeEvent; también al salir, ver
+# render_edicion._parar_proxy): lo que falta ya no se pide. Python acabaría antes de salir lo que quedara (se cobraría,
+# nadie lo vería y la app no se dejaría abrir hasta acabar: su candado, app.una_sola_copia)
+cerrando = threading.Event()
+
+
+def sin_cerrar() -> None:
+    """Al empezar cada paso de un trabajo (cada escena, cada servicio que se prueba, cada llamada de pago)."""
+    if cerrando.is_set():
+        raise RuntimeError(t("Cancelado: la app se está cerrando."))
+
+
+_a_medias, _acabado = 0, threading.Condition()
+
+
+def hasta_acabar(funcion):
+    """Lo de pago que, ya pedido, se deja acabar aunque cierres la app: borra lo que guardó en su servicio (Gemini Omni,
+    Seedance: ver PRIVACIDAD.md) y apunta su gasto. Tras «Cerrar igual», app.salir los espera con el candado ya suelto
+    (esperar_a_medias). Un contador y no join(): también corre en hilos de Qt, que Python no sabe esperar."""
+    @functools.wraps(funcion)
+    def envuelta(*a, **k):
+        global _a_medias
+        with _acabado:
+            _a_medias += 1
+        try:
+            return funcion(*a, **k)
+        finally:
+            with _acabado:
+                _a_medias -= 1
+                _acabado.notify_all()
+    return envuelta
+
+
+def esperar_a_medias(plazo: float) -> bool:
+    """Hasta que acabe todo lo de hasta_acabar, o pase el plazo (en segundos). True si acabó."""
+    with _acabado:
+        return _acabado.wait_for(lambda: not _a_medias, plazo)
+
+
 def sin_bloqueo() -> None:
     """Lo primero de cada llamada de pago (video, imagen, música, voz de ElevenLabs) y de publicar: con el estudio
-    bloqueado no empieza."""
+    bloqueado, o la app cerrándose, no empieza."""
+    sin_cerrar()
     if bloqueado():
         raise RuntimeError(mensaje_bloqueo())
 

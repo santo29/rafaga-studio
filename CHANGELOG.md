@@ -19,7 +19,16 @@ All notable changes to Ráfaga Studio are documented in this file.
   as open until it ends. A copy that closed abruptly does not block the next start, even if its lock file was
   left read-only.
 - Closing the app with "Close anyway" while the Director is making a video no longer goes on to request, and
-  pay for, the talking scenes still waiting in line. Only the ones already in progress (up to three) finish.
+  pay for, the talking scenes still waiting in line. The ones already in progress (up to three) may still be
+  charged.
+- Closing the app while Create with AI, Ads, Music, Cartoons, Magic Shorts or the Recording booth is working
+  now asks first. Before, it closed without asking and the job went on by itself, requesting and paying for
+  what was left, and the app could not be opened again until it ended. If you close anyway, no further scene,
+  paid request or fallback service is started. The window closes within about 10 seconds and the app can be opened
+  again right away, instead of waiting for the work still in progress. Only a paid video already being made (Gemini
+  Omni or Seedance) is left to end in the background, so that its copy at the service is deleted and its cost is
+  recorded. What a paid service was already working on may still be charged. A recording in the booth is stopped
+  and saved, as with "Stop".
 - Your Modal cloud now animates up to three scenes of a video at the same time, while the voices and images of the
   next scenes are made. Before, each scene waited for the one before it: in two videos of 8 scenes made on
   2026-12-08, each scene took about 95 seconds in Modal, about 12 of the 15 minutes of each video. With three at a

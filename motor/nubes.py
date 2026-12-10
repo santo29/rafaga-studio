@@ -14,7 +14,7 @@ from typing import Callable
 
 import httpx
 
-from . import actividad, claves, seguro
+from . import actividad, claves, guardia, seguro
 from .idioma import t
 
 USO = Path(__file__).resolve().parent.parent / "datos" / "uso_nubes.json"
@@ -205,6 +205,7 @@ def rotar(uso: str, tareas: dict[str, Callable[[], object]], aviso: Callable[[st
     errores = []
     cola = [p for p in orden(uso) if p in tareas]
     for i, proveedor in enumerate(cola):
+        guardia.sin_cerrar()  # cerrando la app: ni se prueba otra opción (la gratis seguiría trabajando para nadie)
         siguiente = cola[i + 1] if i + 1 < len(cola) else ""
         try:
             resultado = tareas[proveedor]()

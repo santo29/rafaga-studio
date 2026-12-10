@@ -77,7 +77,8 @@ def _crear(cabecera: dict, cuerpo: dict) -> httpx.Response:
     from . import ia
     for intento in range(REINTENTOS):
         if intento:
-            time.sleep(PAUSA * 2 ** intento)
+            guardia.cerrando.wait(PAUSA * 2 ** intento)
+            guardia.sin_cerrar()  # cerrando la app: no se crea la tarea (de pago) en otro intento
         try:
             r = httpx.post(f"{BASE}/contents/generations/tasks", headers=cabecera, json=cuerpo, timeout=120)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:  # no llegó: ni tarea ni cobro
@@ -114,7 +115,8 @@ def _esperar(url: str, cabecera: dict) -> dict:
     """La tarea cuando termina, o {} si no termina dentro de PLAZO. Un corte de red de un momento no la pierde."""
     limite = time.monotonic() + PLAZO
     while time.monotonic() < limite:
-        time.sleep(ESPERA)
+        if guardia.cerrando.wait(ESPERA):  # cerrando la app: {}, sin mirar otra vez (ya se cobra)
+            break
         try:
             tarea = seguro.pedir("GET", url, headers=cabecera, plazo=30).json()  # plazo total: ver seguro.pedir
         except (httpx.HTTPError, ValueError):
@@ -124,6 +126,7 @@ def _esperar(url: str, cabecera: dict) -> dict:
     return {}
 
 
+@guardia.hasta_acabar  # al cerrar la app a medias, su tarea (con la foto y el pedido) se borra igual en BytePlus
 def _generar(info: dict, imagen: Path | None, prompt: str, destino: Path, segundos: float, voz: bool) -> str:
     guardia.sin_bloqueo()  # de pago: con el estudio bloqueado no empieza
     from . import ia  # ia también importa este módulo
@@ -134,6 +137,7 @@ def _generar(info: dict, imagen: Path | None, prompt: str, destino: Path, segund
         contenido.append({"type": "image_url", "role": "first_frame", "image_url": {
             "url": f"data:{tipo};base64,{base64.b64encode(imagen.read_bytes()).decode()}"}})
     for m in _modelos(info, voz):
+        guardia.sin_cerrar()  # cerrando la app: no se crea otra tarea con el modelo siguiente
         modelo = m["id"]
         cuerpo = {"model": modelo, "content": contenido, "ratio": "adaptive", "duration": _duracion(modelo, segundos),
                   "resolution": "720p", "watermark": False}
@@ -161,6 +165,8 @@ def _generar(info: dict, imagen: Path | None, prompt: str, destino: Path, segund
                 raise RuntimeError(t("{nombre} no pudo hacer el video (no se cobró): {detalle}", nombre=NOMBRE,
                                      detalle=detalle[:300]))
             try:
+                if not hecha:
+                    guardia.sin_cerrar()  # se dejó de esperar al cerrar la app: ese es el motivo, no «no terminó a tiempo»
                 if hecha.get("status") != "succeeded":
                     raise RuntimeError(t("{nombre} no terminó el video a tiempo", nombre=NOMBRE))
                 url = (hecha.get("content") or {}).get("video_url")

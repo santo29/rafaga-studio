@@ -522,6 +522,7 @@ def texto_json(instrucciones: str, pedido: str | list, esquema: dict, uso: str =
     _sin_razonar. Los guiones y los diseños van sin él, con toda su calidad. pedido: un texto, o el de con_fotos.
     solo_elegida: si esa IA no atiende, no se prueba otra: el usuario dio el permiso para ella.
     Dentro de `with si_gratis(corto)`, la IA gratis sin clave recibe corto(): ver si_gratis."""
+    guardia.sin_cerrar()  # cerrando la app: ni el guion, ni el plan, ni el paso siguiente del Director
     c, enteras, corto = claves.para(uso), instrucciones, _CORTO.get()
 
     def gratis():
@@ -619,6 +620,7 @@ def _saltado(c: dict) -> SinServicio | None:
 def _pedir(c: dict, instrucciones: str, pedido: str | list, esquema: dict, rapido: bool = False) -> dict:
     """_texto_con, salvo que ya se sepa que esa IA no atiende (_saltado): entonces falla sin esperar a su servicio.
     Las fotos del pedido, como las ve esa IA (_para)."""
+    guardia.sin_cerrar()  # también la otra IA a la que se pasa, y el repaso de ortografía
     if fallo := _saltado(c):
         raise fallo
     return _texto_con(c, instrucciones, _para(c, pedido), esquema, rapido)
@@ -959,6 +961,7 @@ def _con_referencia(pedido: str, foto: Path, ancho: int, alto: int, destino: Pat
     en inglés con un enlace a mozilla.org (pasó con Pollinations sin saldo, 402). Lo que falle después de que OpenAI o
     Gemini (de pago) respondieron bien ya se cobró: sale como Cobrado, y nadie prueba otra imagen que se pagaría dos
     veces (ver imagen_con_producto)."""
+    guardia.sin_cerrar()  # con cualquier servicio (Pollinations no pasa por sin_bloqueo)
     c = claves.para("imagen")
     gemini = c["proveedor"] == "gemini"
     modelo = c.get("modelo_imagen") if c["proveedor"] == "openai" else "black-forest-labs/flux.1-kontext-pro"
@@ -1070,6 +1073,7 @@ def imagen_con_producto(prompt: str, foto: Path, ancho: int, alto: int, destino:
         except Cobrado:  # ya se pagó: otra imagen lo pagaría dos veces
             raise
         except Exception as error:
+            guardia.sin_cerrar()  # cerrando la app: ni otro intento ni el respaldo
             errores.append(error)
     if errores and not respaldo:
         raise errores[0]
@@ -1156,7 +1160,7 @@ def investigar_web(pregunta: str, plazo: float = 300) -> str | None:
         # La búsqueda puede pausar el turno; se retoma hasta 5 veces, nunca pasado el plazo: otra ronda reenviaría (y
         # pagaría como entrada) todo lo encontrado para cortarse enseguida
         for _ in range(6):
-            if vencido.is_set():
+            if vencido.is_set() or guardia.cerrando.is_set():  # cerrando la app: con lo que ya escribió
                 break
             parcial, cortado = None, False
             try:
@@ -1265,6 +1269,8 @@ def imagen(prompt: str, ancho: int, alto: int, destino: Path, calidad: str = "1K
         r.raise_for_status()
         p = r.json()
         while p["status"] not in ("succeeded", "failed", "canceled"):
+            if guardia.cerrando.is_set():  # cerrando la app: ya se pidió (y se cobra), no se espera
+                raise Cobrado(t("Cancelado: la app se está cerrando."))
             if not str(p["urls"]["get"]).startswith("https://api.replicate.com/"):  # la clave solo va a Replicate
                 raise RuntimeError(t("Replicate devolvió una dirección inesperada"))
             time.sleep(2)
@@ -1511,6 +1517,8 @@ def nota_pago(proveedor: str, clips: int) -> str:
 def _recordar_modelo(proveedor: str, campo: str, modelo: str) -> None:
     """Guarda con la clave el modelo que acaba de funcionar: la próxima vez se empieza por él, sin perder tiempo con
     los que la cuenta no puede usar. Nunca tumba el clip ya pagado (p. ej. claves.json abierto por otro proceso)."""
+    if guardia.cerrando.is_set():  # la app cerrando: otra copia ya abierta podría estar cambiando claves.json
+        return
     try:
         with _cerrojo_modelos:
             info = claves.cargar().get(proveedor)
@@ -1610,6 +1618,7 @@ def _borrar(url: str, cabecera: dict) -> None:
         pass
 
 
+@guardia.hasta_acabar  # al cerrar la app a medias, lo guardado en Google o BytePlus se borra igual y el gasto se apunta
 def video_hablado(prompt: str, formato: str, destino: Path, referencia: Path | None = None,
                   quien: str | None = None) -> Path:
     """Un video de IA con su propio sonido: los personajes hablan con los labios sincronizados (de pago). Lo hace la
@@ -1705,6 +1714,8 @@ def _video_hablado(prompt: str, formato: str, destino: Path, referencia: Path | 
             archivo = f"{API_GEMINI}/files/{m[1]}"
             estado = None
             for _ in range(120):  # el video tarda un poco en quedar listo para bajar
+                if guardia.cerrando.is_set():  # cerrando la app: ya se cobró (Cobrado, abajo), no se espera ni se baja
+                    raise RuntimeError(t("Cancelado: la app se está cerrando."))
                 try:
                     estado = httpx.get(archivo, headers=cabecera, timeout=30).json().get("state")
                 except (httpx.HTTPError, ValueError):  # un corte de red de un momento: se vuelve a mirar
@@ -1790,6 +1801,7 @@ def transcribir(audio: Path, idioma: str | None = None, pista: str | None = None
     """Devuelve las palabras con tiempos: [{'palabra', 'inicio', 'fin'}].
     Usa Groq/OpenAI si hay clave (rápido); si no, Whisper local en el PC (lento pero gratis).
     en_pc: siempre en el PC, aunque haya clave (la voz del usuario para el Director no sale de aquí)."""
+    guardia.sin_cerrar()
     c = None if en_pc else claves.para("transcripcion")
     if c and c.get("proveedor") == "openai" and guardia.bloqueado():
         c = None  # de pago (PRECIO_TRANSCRIPCION): bloqueado, se transcribe gratis en el PC (Groq sigue: es gratis)

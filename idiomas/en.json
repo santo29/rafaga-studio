@@ -505,6 +505,7 @@
  "Emoji": "Emoji",
  "Emoji · {emoji}": "Emoji · {emoji}",
  "Empieza de cero. Esta conversación no se borra: queda guardada en tu historial (datos/conversaciones). Tus gustos («Memoria del estudio») y lo que hiciste («Mis proyectos») también se quedan.": "Start from scratch. This conversation isn't deleted: it stays saved in your history (datos/conversaciones). Your preferences (“Studio memory”) and what you made (“My projects”) stay too.",
+ "Hay un trabajo en marcha en {paginas}. Si cierras, se pierde lo que lleva y lo que falta ya no se pide. Lo que ya se estaba haciendo en un servicio de pago puede cobrarse igual. ¿Cerrar igual?": "There is a job running in {paginas}. If you close now, its progress is lost and nothing else is requested. Whatever a paid service was already making may still be charged. Close anyway?",
  "No se pudo guardar esta conversación en tu historial, así que sigue aquí: {causa}": "This conversation couldn't be saved to your history, so it stays here: {causa}",
  "Empieza en {n}…": "Starting in {n}…",
  "En Crear con IA ya hay un pedido escrito. ¿Cambiarlo por el de animar esta imagen?": "There is already a request written in Create with AI. Replace it with the one to animate this image?",

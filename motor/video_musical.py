@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable
 
-from . import claves, ia, memoria, seguro, video
+from . import claves, guardia, ia, memoria, seguro, video
 from .desde_prompt import con_glosario, relanzar_con_gasto
 from .idioma import actual, IDIOMAS, porcentaje, t, texto_de_error
 from .shorts import PROYECTOS
@@ -151,6 +151,7 @@ def crear(cancion: str, titulo: str = "", letra: str = "", genero: str = "", for
     pagados = 0  # con Kling o Seedance, cada escena animada se paga (hasta MAX_ESCENAS)
     try:
         for i, descripcion in enumerate(escenas):
+            guardia.sin_cerrar()  # cerrando la app: la escena siguiente ya no se hace (su imagen se tomaba por fallida)
             paso = 0.25 + 0.6 * i / n
             aviso(t("Escena {n} de {total}: imagen…", n=i + 1, total=n), paso)
             nueva = False  # solo se anima una imagen recién creada: repetir una sería gastar cuota en lo mismo

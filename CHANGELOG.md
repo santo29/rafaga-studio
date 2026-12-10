@@ -12,8 +12,14 @@ All notable changes to Ráfaga Studio are documented in this file.
   the studio says why, and messages that could not be moved there are loaded again the next time the app
   opens. Long messages are no longer cut to 6,000 characters when the app reopens. A card number or key
   stuck to a period ("...1111.Thanks") and JWT tokens are now masked as well. There is no screen yet to
-  open old conversations inside the app, and two copies of the app open at once can still overwrite each
-  other's conversation.
+  open old conversations inside the app.
+- Ráfaga Studio now opens only once at a time. Opening it again while it is already open shows a message
+  pointing to the taskbar instead of a second copy, because two copies saved over each other's Director
+  conversation and other files in `datos/`. A copy whose window is closed but is still finishing work counts
+  as open until it ends. A copy that closed abruptly does not block the next start, even if its lock file was
+  left read-only.
+- Closing the app with "Close anyway" while the Director is making a video no longer goes on to request, and
+  pay for, the talking scenes still waiting in line. Only the ones already in progress (up to three) finish.
 - Your Modal cloud now animates up to three scenes of a video at the same time, while the voices and images of the
   next scenes are made. Before, each scene waited for the one before it: in two videos of 8 scenes made on
   2026-12-08, each scene took about 95 seconds in Modal, about 12 of the 15 minutes of each video. With three at a

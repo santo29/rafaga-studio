@@ -1,11 +1,13 @@
 """Ráfaga Studio: app de escritorio. Crea videos con IA y saca shorts de videos largos."""
+import atexit
 import math
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QProcess, Qt, QTimer, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLockFile, QProcess, Qt, QTimer, QTranslator
 from PySide6.QtGui import QColor, QFont, QIcon, QImageReader, QKeySequence, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QComboBox, QFrame,
                                QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QMainWindow,
@@ -16,14 +18,14 @@ from motor import claves, diseno_ia, guardia, idioma
 from motor.idioma import t
 from ui import iconos, legal
 from ui.brillo import Brillo
-from ui.comun import (AvisosLegibles, boton, ESTILO, EstiloApp, etiqueta, NOMBRES_FORMATO, Reproductor,
+from ui.comun import (AvisosLegibles, boton, ESTILO, EstiloApp, etiqueta, mensaje, NOMBRES_FORMATO, Reproductor,
                       SelectorModelo, VisorImagen)
 from ui.linea_tiempo import render
 from ui.paginas.anuncios import PaginaAnuncios
 from ui.paginas.cabina import PaginaCabina
 from ui.paginas.claves import PaginaClaves
 from ui.paginas.crear import PaginaCrear
-from ui.paginas.director import PAGINA, PaginaDirector
+from ui.paginas.director import DATOS, PAGINA, PaginaDirector
 from ui.paginas.diseno import PaginaDiseno
 from ui.paginas.edicion import PaginaEdicion
 from ui.paginas.guardia import BLOQUEADO, COLORES, ESCUDOS, PaginaGuardia, TITULOS
@@ -52,6 +54,29 @@ def _sin_ventana(popen=subprocess.Popen.__init__):
 
 if sys.platform == "win32":
     subprocess.Popen.__init__ = _sin_ventana()
+
+
+def una_sola_copia(carpeta, reinicio=False):
+    """El candado de datos/: una sola copia de la app abierta a la vez. Con dos, cada una guardaba encima de la otra la
+    conversación del Director (director.json) y lo demás de datos/. Devuelve el candado, o None si otra copia lo tiene.
+    Se suelta cuando el proceso termina de verdad (atexit), no al cerrar la ventana: un trabajo que sigue (las escenas
+    que hablan van en hilos que Python espera al salir) aún escribe en datos/. Tras cambiar de idioma (reinicio) la copia
+    vieja aún se está cerrando: se la espera. El de una copia que se cerró de golpe se toma: su proceso ya no existe, o
+    el archivo tiene más de 30 s (staleLockTime de Qt) y nadie lo tiene abierto. Uno abierto nunca: Windows no deja."""
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        # Qt no puede borrar uno viejo de solo lectura (la carpeta marcada así, una copia restaurada): diría «ya está
+        # abierta» para siempre. Quitárselo no deja entrar a una copia viva: su archivo sigue abierto y no se borra
+        (carpeta / ".abierta.lock").chmod(stat.S_IREAD | stat.S_IWRITE)
+    except OSError:
+        pass  # aún no existe; o sin carpeta, y tryLock falla con otro error y la app abre igual (abajo)
+    candado = QLockFile(str(carpeta / ".abierta.lock"))
+    if candado.tryLock(15_000 if reinicio else 1_000):
+        atexit.register(candado.unlock)
+        return candado
+    if candado.error() != QLockFile.LockError.LockFailedError:
+        return candado  # sin poder escribir el candado (sin permiso, disco lleno) la app abre como antes
+    return None  # ponytail: una carpeta que deja crear pero no borrar (permisos) aún bloquearía; nadie la pone así
 
 
 class Ventana(QMainWindow):
@@ -253,7 +278,7 @@ class Ventana(QMainWindow):
         reiniciar = QMessageBox.question(self, t("Idioma"), t("El idioma cambia al reiniciar la app. ¿Reiniciar ahora?"))
         if reiniciar == QMessageBox.Yes and self.close():  # close() pregunta antes si hay algo sin guardar
             # -s -E como el acceso directo: el reinicio no lee las librerías de la cuenta ni un PYTHONPATH ajeno
-            QProcess.startDetached(sys.executable, ["-s", "-E", str(Path(__file__).resolve())],
+            QProcess.startDetached(sys.executable, ["-s", "-E", str(Path(__file__).resolve()), "--reinicio"],
                                    str(Path(__file__).resolve().parent))
 
     def closeEvent(self, e):
@@ -343,6 +368,11 @@ if __name__ == "__main__":
     if traductor.load(f"qtbase_{'pt_BR' if idioma.actual() == 'pt' else idioma.actual()}",
                       QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(traductor)
+    candado = una_sola_copia(DATOS, reinicio="--reinicio" in sys.argv[1:])
+    if candado is None:
+        mensaje(None, "Ráfaga Studio", t("Ráfaga Studio ya está abierta o todavía se está cerrando. Búscala en la "
+                                         "barra de tareas, o espera un momento y vuelve a abrirla."))
+        sys.exit(0)
     if legal.pendiente() and not legal.aviso_inicial():  # el aviso de privacidad y los términos, al primer uso
         sys.exit(0)
     # yt-dlp (y yt-dlp-ejs, su parte para YouTube: tienen que subir juntos) se actualiza solo y en segundo plano
@@ -361,4 +391,4 @@ if __name__ == "__main__":
     # Cada servicio conectado, comprobado en segundo plano al abrir (aquí y no en la ventana: las pruebas la crean sin
     # red): así un trabajo avisa ANTES de empezar si Gemini se quedó sin saldo, y «Claves de IA» enseña su estado
     ventana.claves.comprobar_ahora(al_abrir=True)
-    sys.exit(app.exec())
+    sys.exit(app.exec())  # el candado se suelta al terminar el proceso (ver una_sola_copia)

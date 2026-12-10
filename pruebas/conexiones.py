@@ -961,6 +961,38 @@ assert hechos == {} and 1 <= len(pedidas) <= 3, len(pedidas)  # como mucho las 3
 # Sin decir «fotos»: con tu nube Modal esas escenas se mueven igual (claves.por_trabajo)
 assert notas == ["Las escenas 1, 2, 3, 4, 5, 6 no salieron animadas con voz (Gemini no tiene saldo). Van con su "
                  "imagen y narración, movidas con la IA de video si está activa."], notas
+# Cerraste la app a mitad («Cerrar igual»): las escenas que esperaban en la cola ya no se piden. Python las haría todas
+# antes de salir: se cobrarían, nadie las vería y la app (su candado, ver app.una_sola_copia) no se abriría hasta acabar
+from motor import render_edicion  # noqa: E402
+pedidas.clear()
+
+
+def cierras_la_app(*a, **k):
+    pedidas.append(1)
+    render_edicion._cerrando.set()
+    time.sleep(0.05)
+    raise RuntimeError("cortada al cerrar")
+
+
+hablado_real, ia.video_hablado = ia.video_hablado, cierras_la_app
+try:
+    # Y el trabajo entero se corta: las que no salieron no pasan a montar, que las pagaría por su camino de respaldo
+    e = falla(desde_prompt.clips_hablados, guion, tmp, "9:16", lambda *a: None, None, [], quien="gemini",
+              error=RuntimeError)
+    assert str(e) == "Cancelado: la app se está cerrando." and 1 <= len(pedidas) <= 3, (e, len(pedidas))
+    # Kling arranca en la imagen de su escena: cerrar mientras se hace la imagen ya no pide el video, que es lo caro
+    render_edicion._cerrando.clear()
+    pedidas.clear()
+    ia.video_hablado = lambda *a, **k: pedidas.append(1)
+    tmp_kling = tmp / "kling_cerrando"
+    tmp_kling.mkdir()
+    e = falla(desde_prompt.clips_hablados, guion, tmp_kling, "9:16", lambda *a: None, None, [], quien="kling",
+              crear_imagen=lambda prompt, ancho, alto, destino: render_edicion._cerrando.set() or destino,
+              error=RuntimeError)
+    assert str(e) == "Cancelado: la app se está cerrando." and pedidas == [], (e, pedidas)
+finally:
+    ia.video_hablado = hablado_real
+    render_edicion._cerrando.clear()
 # El tope de gasto mensual de Gemini llega como 429: es «sin saldo», no «espera un rato». Se dice en claro y en
 # español, sin cobrar, una sola petición, y el trabajo siguiente ni empieza (con cómo subir el tope)
 TOPE = {"error": {"code": 429, "message": "Your project has exceeded its monthly spending cap. Please go to AI Studio "

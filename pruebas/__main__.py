@@ -477,7 +477,7 @@ for prueba in ("diseno_recursos", "diseno", "diseno_ia", "diseno_ui", "diseno_pr
                "edicion_ui", "grabarte", "director", "estudio", "serie", "inicio", "musica", "publicar", "idioma",
                "textos", "coherencia", "video_pago", "proveedores_video", "modelo_video", "guardia", "conexiones",
                "calidad", "visor", "descargas", "rapidez", "rapidez_ia", "compatibles", "avatar", "cerebro", "acabado",
-               "voz_elegida", "colocar_voz", "estado_estudio", "escenas_a_la_vez", "mini_serie"):
+               "voz_elegida", "colocar_voz", "estado_estudio", "escenas_a_la_vez", "mini_serie", "una_copia"):
     subprocess.run([sys.executable, "-m", f"pruebas.{prueba}"], check=True, cwd=RAIZ,
                    env={**os.environ, "PYTHONIOENCODING": "utf-8", "QT_QPA_PLATFORM": "offscreen"})
 print("Pruebas del estudio de diseño, del editor de video y del Director pasadas.")

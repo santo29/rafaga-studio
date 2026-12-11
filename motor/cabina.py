@@ -55,8 +55,18 @@ def escribir(archivo: Path, audio: np.ndarray) -> Path:
 
 def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_entrada=None,
            aviso: Callable[[str, float], None] = lambda t, f: None) -> Path:
-    """Reproduce la pista por los audífonos y graba el micrófono a la vez. Corrige el retraso de la tarjeta de sonido."""
+    """Reproduce la pista por los audífonos y graba el micrófono a la vez. Corrige el retraso de la tarjeta de sonido.
+    dispositivo_entrada: el nombre del micrófono elegido, o None para el que funciona (el de Windows por defecto, o
+    otro si ese está silenciado: con el del portátil silenciado se grababa silencio)."""
     import sounddevice as sd
+
+    from . import voz
+    if dispositivo_entrada is None:
+        dispositivo_entrada, _ = voz.elegir_micro()
+    else:
+        nombre, dispositivo_entrada = dispositivo_entrada, voz.indice_micro(dispositivo_entrada)
+        if dispositivo_entrada is None:
+            raise RuntimeError(t("El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.", micro=nombre))
     beat = leer(pista).T  # (muestras, canales)
     grabado, pos = [], [0]
     total = len(beat)
@@ -70,8 +80,8 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
         if pos[0] >= total or detener.is_set():
             raise sd.CallbackStop
 
-    with sd.Stream(samplerate=SR, channels=(1, 2), dtype="float32", callback=callback,
-                   device=(dispositivo_entrada, None)) as flujo:
+    with voz.micro_abierto(), sd.Stream(samplerate=SR, channels=(1, 2), dtype="float32", callback=callback,
+                                        device=(dispositivo_entrada, None)) as flujo:
         retraso = flujo.latency[0] + flujo.latency[1]
         while flujo.active:
             aviso(f"🔴 {t('Grabando… {s:.1f} s de {total:.0f} s', s=pos[0] / SR, total=total / SR)}",

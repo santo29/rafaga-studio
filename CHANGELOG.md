@@ -2,6 +2,20 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- The Director's voice chat said the microphone was muted while video editing recorded fine. It always used
+  the Windows default microphone, and on a PC where that one (the laptop's) is muted while a headset is on, it
+  never tried the headset. Now it uses the default microphone as before, and only if Windows has it muted it
+  listens with another one that is not muted (first the one Windows uses for calls), and says which one next
+  to "I'm listening". If every microphone is muted it still says so right away. A headset turned on after
+  the app opened is found too, unless something is recording at that moment.
+- The Recording booth's "Default microphone" follows the same rule, so it no longer records silence from a
+  muted laptop microphone. A microphone picked in its list is kept by name, and if it is no longer connected
+  the booth says so instead of recording from another one.
+
 ## 1.4.0 (2026-12-09)
 
 ### Changed

@@ -277,7 +277,7 @@ try:
     voz.preparar = lambda: None  # Whisper no se carga en las pruebas
     oido = ["sí, dale"]
     voz.hablar = lambda texto: (_ for _ in ()).throw(RuntimeError("sin red en las pruebas"))
-    voz.escuchar = lambda detener, nivel=None, dispositivo=None: np.ones(voz.SR, np.float32)
+    voz.escuchar = lambda detener, nivel=None, dispositivo=None, micro=None: np.ones(voz.SR, np.float32)
     voz.entender = lambda audio: oido[0]
     errores, _gancho = [], sys.excepthook  # un fallo dentro de un slot de Qt solo se imprime: aquí se cuenta
     sys.excepthook = lambda *e: errores.append(e)

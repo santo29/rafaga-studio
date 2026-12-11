@@ -438,6 +438,7 @@
  "El idioma cambia al reiniciar la app. ¿Reiniciar ahora?": "La langue change au redémarrage de l'app. Redémarrer maintenant ?",
  "El inicio de la vista previa": "Le début de l'aperçu",
  "El inicio del recorte": "Le début du découpage",
+ "El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.": "Le micro « {micro} » n’est plus branché : branche-le ou choisis-en un autre.",
  "El modelo para separar voz y pista es el original.": "Le modèle qui sépare la voix et la piste est l'original.",
  "El modelo para separar voz y pista no es el original: se borrará y se bajará otra vez la próxima vez que lo uses.": "Le modèle qui sépare la voix et la piste n'est pas l'original : il sera supprimé et retéléchargé la prochaine fois que tu l'utiliseras.",
  "El momento de la grabación": "Le moment de l'enregistrement",

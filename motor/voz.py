@@ -7,6 +7,7 @@ import re
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -52,30 +53,106 @@ def hay_que_parar(niveles: list[float]) -> bool:
     return (len(niveles) - 1 - _con_voz(niveles)[-1]) * BLOQUE >= SILENCIO
 
 
-def escuchar(detener: threading.Event, nivel=lambda v: None, dispositivo=None) -> np.ndarray:
+def escuchar(detener: threading.Event, nivel=lambda v: None, dispositivo=None, micro=lambda nombre: None) -> np.ndarray:
     """Graba el micrófono hasta que terminas de hablar (o hasta `detener`). nivel(0..1) es el volumen, para la luz.
     Si no se oyó ninguna voz, devuelve audio vacío: Whisper se inventa frases con el silencio. Si no llega ningún
-    sonido (micro silenciado o bloqueado en Windows: el audio llega en ceros), lo dice en vez de esperar callado."""
+    sonido (micro silenciado o bloqueado en Windows: el audio llega en ceros), lo dice en vez de esperar callado.
+    micro(nombre) dice con cuál escucha cuando no es el de Windows por defecto (ese estaba silenciado)."""
     import sounddevice as sd
-    if silenciado():  # Windows lo dice al momento: no hace falta esperar 8 s de ceros para saberlo
-        raise MicroSilenciado(SILENCIADO())
+    if dispositivo is None:  # Windows dice al momento cuál está silenciado: no hace falta esperar 8 s de ceros
+        dispositivo, nombre = elegir_micro()
+        if dispositivo is not None:
+            micro(nombre)
     trozos, niveles, tamano = [], [], int(SR * BLOQUE)
-    try:
-        micro = sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=tamano, device=dispositivo)
-    except (sd.PortAudioError, ValueError) as e:  # sin micrófono o desactivado: que se entienda, no «device -1»
-        raise RuntimeError(t("No encuentro un micrófono que funcione: conéctalo o actívalo en Windows ({error}).",
-                             error=e)) from e
-    with micro:
-        while not detener.is_set():
-            datos, _ = micro.read(tamano)
-            trozos.append(datos[:, 0].copy())
-            niveles.append(float(np.sqrt(np.mean(np.square(datos)))))
-            nivel(min(float(np.sqrt(niveles[-1])) * 2.5, 1.0))  # con raíz, la luz late también con un micro bajo
-            if len(niveles) * BLOQUE >= SIN_SONIDO and max(niveles) < MUDO:
-                raise MicroSilenciado(SILENCIADO())
-            if hay_que_parar(niveles):
-                break
+    with micro_abierto():
+        try:
+            flujo = sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=tamano, device=dispositivo)
+        except (sd.PortAudioError, ValueError) as e:  # sin micrófono o desactivado: que se entienda, no «device -1»
+            raise RuntimeError(t("No encuentro un micrófono que funcione: conéctalo o actívalo en Windows ({error}).",
+                                 error=e)) from e
+        with flujo:
+            _grabar(flujo, detener, nivel, tamano, trozos, niveles)
     return np.concatenate(trozos) if trozos and hubo_voz(niveles) else np.zeros(0, np.float32)
+
+
+def _grabar(flujo, detener, nivel, tamano, trozos, niveles):
+    while not detener.is_set():
+        datos, _ = flujo.read(tamano)
+        trozos.append(datos[:, 0].copy())
+        niveles.append(float(np.sqrt(np.mean(np.square(datos)))))
+        nivel(min(float(np.sqrt(niveles[-1])) * 2.5, 1.0))  # con raíz, la luz late también con un micro bajo
+        if len(niveles) * BLOQUE >= SIN_SONIDO and max(niveles) < MUDO:
+            raise MicroSilenciado(SILENCIADO())
+        if hay_que_parar(niveles):
+            break
+
+
+# Micrófonos de PortAudio abiertos ahora (la voz o una toma de la cabina): con alguno abierto no se rehace su lista
+_EN_USO, _CANDADO = [0], threading.Lock()
+
+
+@contextmanager
+def micro_abierto():
+    """Mientras dura, nadie rehace la lista de micrófonos de PortAudio (cerraría lo que se está grabando)."""
+    with _CANDADO:
+        _EN_USO[0] += 1
+    try:
+        yield
+    finally:
+        with _CANDADO:
+            _EN_USO[0] -= 1
+
+
+def _rehacer_lista() -> bool:
+    """PortAudio lee los micrófonos una sola vez, al abrir la app: unos audífonos encendidos después no están en su
+    lista. Rehacerla cierra todo lo que grabe, así que no se hace si hay algo abierto."""
+    import sounddevice as sd
+    with _CANDADO:
+        if _EN_USO[0]:
+            return False
+        sd._terminate()  # ponytail: API privada de sounddevice (0.5.6); si cambia, la prueba de la voz lo dice
+        sd._initialize()
+        return True
+
+
+def _indice(nombre: str) -> int | None:
+    import sounddevice as sd
+    api = sd.default.hostapi
+    for i, d in enumerate(sd.query_devices()):
+        corto = d["name"]  # MME corta los nombres a 31 letras
+        if (d["max_input_channels"] > 0 and d["hostapi"] == api and corto and nombre.startswith(corto)
+                and len(corto) >= min(len(nombre), 31)):
+            return i
+    return None
+
+
+def indice_micro(nombre: str) -> int | None:
+    """Dónde está ese micrófono en la lista de PortAudio (si se conectó con la app abierta, la rehace). None: no está."""
+    indice = _indice(nombre)
+    if indice is None and _rehacer_lista():
+        indice = _indice(nombre)
+    return indice
+
+
+def elegir_micro() -> tuple[int | None, str | None]:
+    """Con qué micrófono escuchar, sin abrir ninguno: el de Windows por defecto; si está silenciado, el que Windows usa
+    para llamadas u otro activo que no lo esté (en el PC del dueño: el del portátil silenciado y unos audífonos
+    Bluetooth encendidos). (índice de sounddevice, nombre); índice None = el de por defecto. Si todos están
+    silenciados, MicroSilenciado. Si Windows no lo dice o no tiene ninguno, (None, None): decide PortAudio, como antes."""
+    lista = micros_windows()
+    if not lista:
+        return None, None
+    vivos = sorted((m for m in lista if not m[1]), key=lambda m: ("consola" not in m[2], "comunicaciones" not in m[2]))
+    if vivos and "consola" in vivos[0][2]:
+        return None, vivos[0][0]
+    for rehacer in (False, True):
+        if rehacer and not (vivos and _rehacer_lista()):
+            break
+        for nombre, _, _ in vivos:
+            indice = _indice(nombre)
+            if indice is not None:
+                return indice, nombre
+    raise MicroSilenciado(SILENCIADO())
 
 
 class MicroSilenciado(RuntimeError):
@@ -87,16 +164,24 @@ def SILENCIADO() -> str:  # noqa: N802 (una función y no una constante: el text
              "del portátil, o Configuración › Sonido › Entrada y Privacidad › Micrófono) y pulsa «Hablar» otra vez.")
 
 
-def silenciado() -> bool | None:
-    """Si Windows tiene silenciado el micrófono por defecto (Core Audio, solo lectura: no graba ni cambia nada). None
-    si no se puede saber (otro sistema o un fallo): entonces decide lo que llega del micrófono, como antes."""
+def micros_windows() -> list[tuple[str, bool, set[str]]] | None:
+    """Los micrófonos activos de Windows (Core Audio, solo lectura: no graba ni cambia nada): (nombre, silenciado, para
+    qué es el de por defecto: «consola», «multimedia», «comunicaciones»). None si no se puede saber (otro sistema o un
+    fallo): entonces decide lo que llega del micrófono, como antes."""
     if os.name != "nt":
         return None
     import ctypes
-    from ctypes import POINTER, byref, c_int, c_void_p, wintypes
+    from ctypes import POINTER, byref, c_int, c_uint, c_void_p, wintypes
 
     class Guid(ctypes.Structure):
         _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+    class Clave(ctypes.Structure):  # PROPERTYKEY
+        _fields_ = [("fmtid", Guid), ("pid", wintypes.DWORD)]
+
+    class Valor(ctypes.Structure):  # PROPVARIANT (el nombre llega como texto)
+        _fields_ = [("vt", wintypes.USHORT), ("r1", wintypes.WORD), ("r2", wintypes.WORD), ("r3", wintypes.WORD),
+                    ("texto", c_void_p), ("resto", c_void_p)]
 
     def guid(texto):
         g = Guid()
@@ -107,28 +192,64 @@ def silenciado() -> bool | None:
         tabla = ctypes.cast(objeto, POINTER(POINTER(c_void_p))).contents
         return ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, *tipos)(tabla[indice])
 
-    ole32, objetos = ctypes.oledll.ole32, []
+    ole32, libre, objetos = ctypes.oledll.ole32, ctypes.windll.ole32, []  # libre: las que no devuelven HRESULT
+
+    def nuevo():
+        objetos.append(c_void_p())
+        return objetos[-1]
+
+    def ident(dispositivo):
+        texto = c_void_p()
+        metodo(dispositivo, 5, POINTER(c_void_p))(dispositivo, byref(texto))  # IMMDevice::GetId
+        try:
+            return ctypes.wstring_at(texto.value)
+        finally:
+            libre.CoTaskMemFree(texto)
+
     try:
         ole32.CoInitialize(None)  # en el hilo que escucha COM aún no está iniciado
-        enumerador, dispositivo, volumen, mudo = c_void_p(), c_void_p(), c_void_p(), wintypes.BOOL()
+        iniciado = True
+    except OSError:  # el hilo ya lo tiene, de otro modo: sirve igual
+        iniciado = False
+    try:
+        enumerador = nuevo()
         ole32.CoCreateInstance(byref(guid("BCDE0395-E52F-467C-8E3D-C4579291692E")), None, 23,
                                byref(guid("A95664D2-9614-4F35-A746-DE8DB63617E6")), byref(enumerador))
-        objetos.append(enumerador)
-        metodo(enumerador, 4, c_int, c_int, POINTER(c_void_p))(enumerador, 1, 0, byref(dispositivo))  # captura, consola
-        objetos.append(dispositivo)
-        metodo(dispositivo, 3, POINTER(Guid), wintypes.DWORD, c_void_p, POINTER(c_void_p))(
-            dispositivo, byref(guid("5CDF2C82-841E-4546-9722-0CF74078229A")), 23, None, byref(volumen))
-        objetos.append(volumen)
-        metodo(volumen, 15, POINTER(wintypes.BOOL))(volumen, byref(mudo))  # IAudioEndpointVolume::GetMute
-        return bool(mudo.value)
-    except (OSError, ValueError):  # sin micrófono, o Core Audio que no responde: no se sabe
+        roles = {}
+        for rol, uso in enumerate(("consola", "multimedia", "comunicaciones")):
+            dispositivo = nuevo()
+            try:  # IMMDeviceEnumerator::GetDefaultAudioEndpoint(captura, rol)
+                metodo(enumerador, 4, c_int, c_int, POINTER(c_void_p))(enumerador, 1, rol, byref(dispositivo))
+            except OSError:  # ninguno para ese uso
+                continue
+            roles.setdefault(ident(dispositivo), set()).add(uso)
+        coleccion, cuantos, lista = nuevo(), c_uint(), []
+        metodo(enumerador, 3, c_int, wintypes.DWORD, POINTER(c_void_p))(enumerador, 1, 1, byref(coleccion))  # activos
+        metodo(coleccion, 3, POINTER(c_uint))(coleccion, byref(cuantos))
+        for i in range(cuantos.value):
+            dispositivo, propiedades, volumen, mudo, valor = nuevo(), nuevo(), nuevo(), wintypes.BOOL(), Valor()
+            metodo(coleccion, 4, c_uint, POINTER(c_void_p))(coleccion, i, byref(dispositivo))
+            metodo(dispositivo, 4, wintypes.DWORD, POINTER(c_void_p))(dispositivo, 0, byref(propiedades))  # leer
+            metodo(propiedades, 5, POINTER(Clave), POINTER(Valor))(  # PKEY_Device_FriendlyName
+                propiedades, byref(Clave(guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14)), byref(valor))
+            try:
+                nombre = ctypes.wstring_at(valor.texto) if valor.texto else ""
+            finally:
+                libre.PropVariantClear(byref(valor))
+            metodo(dispositivo, 3, POINTER(Guid), wintypes.DWORD, c_void_p, POINTER(c_void_p))(
+                dispositivo, byref(guid("5CDF2C82-841E-4546-9722-0CF74078229A")), 23, None, byref(volumen))
+            metodo(volumen, 15, POINTER(wintypes.BOOL))(volumen, byref(mudo))  # IAudioEndpointVolume::GetMute
+            lista.append((nombre, bool(mudo.value), roles.get(ident(dispositivo), set())))
+        return lista
+    except (OSError, ValueError):  # Core Audio que no responde: no se sabe
         return None
     finally:
         for objeto in reversed(objetos):
             if objeto:
                 ctypes.WINFUNCTYPE(ctypes.c_ulong, c_void_p)(
                     ctypes.cast(objeto, POINTER(POINTER(c_void_p))).contents[2])(objeto)  # Release
-        ole32.CoUninitialize()
+        if iniciado:
+            libre.CoUninitialize()
 
 
 def preparar():

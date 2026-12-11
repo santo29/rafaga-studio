@@ -1582,6 +1582,7 @@ class Escucha(QThread):
     entendiendo = Signal(bool)  # si Whisper ya está en el PC (si no, primero se descarga)
     texto = Signal(str)
     fallo = Signal(str)
+    microfono = Signal(str)  # con cuál escucha, si no es el de Windows por defecto (ese estaba silenciado)
 
     def __init__(self):
         super().__init__()
@@ -1592,7 +1593,7 @@ class Escucha(QThread):
     def run(self):
         try:
             voz.preparar()
-            audio = voz.escuchar(self.detener, self.nivel.emit)
+            audio = voz.escuchar(self.detener, self.nivel.emit, micro=self.microfono.emit)
             self.oyendo = False
             if self.cerrando:
                 return
@@ -2131,6 +2132,7 @@ class PaginaDirector(QWidget):
         escucha = Escucha()
         escucha.nivel.connect(lambda v: self.brillo and self.brillo.oir(v))
         escucha.entendiendo.connect(self._entendiendo)
+        escucha.microfono.connect(lambda nombre: self.estado.setText(f"{self.estado.text()}  🎤 {nombre}"))
         return escucha
 
     def _entendiendo(self, descargado: bool):

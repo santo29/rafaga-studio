@@ -438,6 +438,7 @@
  "El idioma cambia al reiniciar la app. ¿Reiniciar ahora?": "The language changes when the app restarts. Restart now?",
  "El inicio de la vista previa": "The preview start",
  "El inicio del recorte": "The trim start",
+ "El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.": "The microphone “{micro}” is no longer connected: connect it or choose another one.",
  "El modelo para separar voz y pista es el original.": "The model that separates vocals and track is the original.",
  "El modelo para separar voz y pista no es el original: se borrará y se bajará otra vez la próxima vez que lo uses.": "The model that separates vocals and track is not the original: it will be deleted and downloaded again next time you use it.",
  "El momento de la grabación": "The recording's start time",

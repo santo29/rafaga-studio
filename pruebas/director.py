@@ -354,19 +354,98 @@ class Micro:
 
 import sounddevice  # noqa: E402
 
-# Windows dice al momento si el micro está silenciado: avisa sin abrirlo. El micro de verdad de este PC no cuenta en
-# las pruebas (el del dueño estaba silenciado): aquí manda el falso
-_entrada, _silenciado = sounddevice.InputStream, voz.silenciado
-abiertos = []
-sounddevice.InputStream = lambda **k: abiertos.append(k)
-voz.silenciado = lambda: True
+# Con qué micrófono escucha: el de Windows por defecto, salvo que esté silenciado. Pasaba en el PC del dueño: el del
+# portátil silenciado (y por defecto) y unos audífonos Bluetooth encendidos; el editor grababa con los audífonos y el
+# chat decía «silenciado». Se elige sin abrir ninguno. Aquí Windows (Core Audio) y la lista de PortAudio son falsos
+from motor import cabina  # noqa: E402
+
+_entrada, _micros, _lista = sounddevice.InputStream, voz.micros_windows, sounddevice.query_devices
+_rehacer = sounddevice._terminate, sounddevice._initialize
+api = sounddevice.default.hostapi
+portatil, audifonos = "Microphone (Realtek(R) Audio)", "Headset Microphone (MI BT 18I Hands-Free AG Audio)"
+
+
+def lista_pa(*nombres):  # como la da PortAudio con MME (nombres cortados a 31 letras) y otro sistema de audio
+    return ([{"name": "Microsoft Sound Mapper - Input", "hostapi": api, "max_input_channels": 2}]
+            + [{"name": n[:31], "hostapi": api, "max_input_channels": 1} for n in nombres]
+            + [{"name": audifonos, "hostapi": api + 1, "max_input_channels": 1}])
+
+
+abiertos, oidos, rehechos = [], [], []
+sounddevice.InputStream = lambda **k: abiertos.append(k) or Micro(frase + [silencio] * 100)
 try:
+    voz.micros_windows = lambda: [(portatil, True, {"consola", "multimedia"}), (audifonos, False, {"comunicaciones"})]
+    sounddevice.query_devices = lambda: lista_pa(portatil, audifonos)
+    assert len(voz.escuchar(threading.Event(), micro=oidos.append))
+    assert abiertos[-1]["device"] == 2 and oidos == [audifonos], (abiertos[-1], oidos)
+    # Si el de por defecto no está silenciado, escucha con él, como siempre (y no hay nada que decir)
+    voz.micros_windows = lambda: [(portatil, False, {"consola", "multimedia"}), (audifonos, False, {"comunicaciones"})]
+    voz.escuchar(threading.Event(), micro=oidos.append)
+    assert abiertos[-1]["device"] is None and oidos == [audifonos]
+    # Los audífonos se encendieron con la app abierta: PortAudio aún no los tiene y se rehace su lista...
+    lista = [lista_pa(portatil)]
+    sounddevice.query_devices = lambda: lista[0]
+    sounddevice._terminate = lambda: rehechos.append(1)
+    sounddevice._initialize = lambda: lista.__setitem__(0, lista_pa(portatil, audifonos))
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}), (audifonos, False, {"comunicaciones"})]
     voz.escuchar(threading.Event())
-    raise AssertionError("con el micro silenciado en Windows debe avisar al momento")
-except voz.MicroSilenciado as e:
-    assert str(e) == voz.SILENCIADO() and "Configuración" in str(e) and not abiertos  # ni se abrió el micrófono
-voz.silenciado = lambda: None  # no se sabe (otro sistema): decide lo que llega, como antes
-assert _silenciado() in (True, False, None)  # el Core Audio real responde sin grabar (y nunca tumba la app)
+    assert rehechos == [1] and abiertos[-1]["device"] == 2
+    # ...salvo con algo grabando (una toma de la cabina): rehacerla lo cortaría. Entonces avisa, sin abrir nada
+    lista[0], antes = lista_pa(portatil), len(abiertos)
+    with voz.micro_abierto():
+        try:
+            voz.escuchar(threading.Event())
+            raise AssertionError("con otra grabación abierta no debe rehacer la lista")
+        except voz.MicroSilenciado:
+            pass
+    assert rehechos == [1] and len(abiertos) == antes and voz._EN_USO[0] == 0
+    # Todos silenciados: avisa al momento, sin abrir ninguno
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}), (audifonos, True, {"comunicaciones"})]
+    try:
+        voz.escuchar(threading.Event())
+        raise AssertionError("con el micro silenciado en Windows debe avisar al momento")
+    except voz.MicroSilenciado as e:
+        assert str(e) == voz.SILENCIADO() and "Configuración" in str(e) and len(abiertos) == antes
+    # Ningún micrófono en Windows: lo dice PortAudio («No encuentro un micrófono»), no «silenciado»
+    voz.micros_windows = lambda: []
+    assert voz.elegir_micro() == (None, None)
+    # La cabina graba con el mismo micrófono que funciona («Micrófono por defecto» con el del portátil silenciado
+    # grababa silencio), o con el que eligió por su nombre; mientras graba, nadie rehace la lista de PortAudio
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}), (audifonos, False, {"comunicaciones"})]
+    sounddevice.query_devices = lambda: lista_pa(portatil, audifonos)
+    flujos, _flujo = [], sounddevice.Stream
+
+    class Flujo:
+        latency, active = (0.0, 0.0), False
+
+        def __init__(self, **k):
+            flujos.append((k["device"], voz._EN_USO[0]))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    pista = cabina.escribir(tmp / "pista.wav", np.zeros((2, 4410), np.float32))
+    sounddevice.Stream = Flujo
+    try:
+        cabina.grabar(pista, tmp / "toma1.wav", threading.Event())
+        cabina.grabar(pista, tmp / "toma2.wav", threading.Event(), portatil[:31])
+        try:
+            cabina.grabar(pista, tmp / "toma3.wav", threading.Event(), "Microphone (USB que ya no está)")
+            raise AssertionError("un micrófono que ya no está debe avisar")
+        except RuntimeError as e:
+            assert "USB que ya no está" in str(e), e
+    finally:
+        sounddevice.Stream = _flujo
+    assert flujos == [((2, None), 1), ((1, None), 1)] and voz._EN_USO[0] == 0, flujos
+finally:
+    sounddevice.InputStream, sounddevice.query_devices = _entrada, _lista
+    sounddevice._terminate, sounddevice._initialize = _rehacer
+reales = _micros()  # el Core Audio real responde sin grabar (y nunca tumba la app)
+assert reales is None or all(isinstance(n, str) and isinstance(m, bool) and isinstance(r, set) for n, m, r in reales)
+voz.micros_windows = lambda: None  # no se sabe (otro sistema): el de por defecto y decide lo que llega, como antes
 try:
     sounddevice.InputStream = lambda **k: Micro(frase + [silencio] * 100)
     niveles = []
@@ -666,7 +745,7 @@ d = ventana.director
 area = ventana.paginas.widget(ventana.orden.index(d))
 guardadas, oyendo, leidos = (voz.preparar, voz.escuchar, voz.entender, voz.hablar), threading.Event(), []
 voz.preparar = lambda: None  # Whisper no se carga en las pruebas
-voz.escuchar = lambda detener, nivel=None, dispositivo=None: (oyendo.set(), detener.wait(10), np.zeros(0))[-1]
+voz.escuchar = lambda detener, nivel=None, dispositivo=None, micro=None: (oyendo.set(), detener.wait(10), np.zeros(0))[-1]
 voz.entender = lambda audio: ""
 voz.hablar = lambda texto: leidos.append(texto) or (_ for _ in ()).throw(RuntimeError("sin red en las pruebas"))
 try:
@@ -687,7 +766,7 @@ try:
     assert d.brillo.apagando and d.micro.text().endswith("Hablar")
     # Entendiendo (con ruido de fondo puede tardar un minuto): pulsar otra vez lo abandona y lo que entienda no llega
     soltar, entendio = threading.Event(), threading.Event()
-    voz.escuchar = lambda detener, nivel=None, dispositivo=None: np.full(voz.SR, 0.1, np.float32)
+    voz.escuchar = lambda detener, nivel=None, dispositivo=None, micro=None: np.full(voz.SR, 0.1, np.float32)
     voz.entender = lambda audio: (soltar.wait(10), entendio.set(), "hazme un post")[-1]
     chat_antes = d.chat.toPlainText()
     d.alternar_voz()

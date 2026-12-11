@@ -89,13 +89,13 @@ class PaginaCabina(PaginaTrabajo):
     def _cargar_micros(self):
         try:
             import sounddevice as sd
-            entradas = [(i, d["name"]) for i, d in enumerate(sd.query_devices())
+            entradas = [d["name"] for d in sd.query_devices()
                         if d["max_input_channels"] > 0 and d["hostapi"] == sd.default.hostapi]
         except Exception:  # sin tarjeta de sonido o sin permisos de micrófono
             entradas = []
         self.micro.addItem(t("Micrófono por defecto"), None)
-        for i, nombre in entradas:
-            self.micro.addItem(f"🎤 {nombre}", i)
+        for nombre in entradas:  # por su nombre: el número cambia si se rehace la lista de PortAudio
+            self.micro.addItem(f"🎤 {nombre}", nombre)
 
     def _grabar(self):
         pista = archivo_valido(self, self.pista.text().strip(), seguro.AUDIOS, t("pista"))

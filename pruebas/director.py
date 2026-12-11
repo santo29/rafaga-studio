@@ -125,6 +125,11 @@ try:
             assert ia._texto_gratis("instrucciones", "pedido", director.ESQUEMA)["mensaje"] == "Hola"
         assert marca == cortada, (motivo, marca)
     ia._apuntar_corte("length", "{}")  # sin nadie vigilando, nada
+    # Con comillas impares: entera si tras la última llave no queda un texto abierto (una comilla sin escapar y una
+    # frase de cortesía detrás); cortada si sí, aunque antes se cerrara un objeto
+    assert not ia._abierto('{"a": "mide 6\'2" de alto"}\nEspero que te sirva.')
+    assert not ia._abierto('{"a": "mide 6\'2" de alto"}\n```')
+    assert ia._abierto('{"p": [{"n": 1}], "saga": ["Uno.", "Do') and ia._abierto('{"a": "sin cerrar')
 finally:
     ia.seguro.pedir, ia.time.sleep = _pedir, _dormir
 # Cuánto esperar antes del siguiente pedido: lo que dice el propio servicio al pasarse (su ritmo, que cambió de 30 a 45

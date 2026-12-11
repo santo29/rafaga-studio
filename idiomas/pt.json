@@ -900,7 +900,7 @@
  "Lo que pasa dentro de los servicios de IA de fuera: depende de ellos.": "O que acontece dentro dos serviços de IA de fora: depende deles.",
  "Lo que puedes crear": "O que você pode criar",
  "Lo que se dice en el video, en texto, a {servicio}.": "O que é dito no vídeo, em texto, para {servicio}.",
- "Lo vuelve a dibujar y monta otra vez el video (gasta 1 imagen)": "Desenha de novo e monta o vídeo outra vez (gasta 1 imagem)",
+ "Lo vuelve a dibujar y monta otra vez el video (gasta 1 imagen; otra si tu IA ve un fallo y es gratis)": "Desenha de novo e monta o vídeo outra vez (gasta 1 imagem; outra se a sua IA vir uma falha e for grátis)",
  "Lo-fi para videos": "Lo-fi para vídeos",
  "Logo": "Logo",
  "Los agentes conectados por MCP: si insisten después de tus «No», se bloquean.": "Os agentes conectados por MCP: se insistirem depois dos seus “Não”, são bloqueados.",

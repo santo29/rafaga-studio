@@ -230,6 +230,12 @@ def con_saga(saga, cortar=False):
 for saga, cortar, queda in ((["Uno.", "Dos.", "Tres."], True, False),
                             ([f"Paso {i}." for i in range(1, 7)] + ["Kaito descubre que la esp"], False, False),
                             (["Llegan al pueblo", "descubren la traición y huyen."], False, False),
+                            (["Kaito llega al pueblo", "Yara lo traiciona y huyen al bosque."], False, False),
+                            (["Kaito llega al pueblo y conoce a Yara. Yara lo traiciona",
+                              "Brutus lo captura y Kaito escapa. En el bosque", "Kaito entrena con el ermitaño. Vuelve",
+                              "derrota a Brutus y libera a Yara."], False, False),  # solo el último cierra la frase
+                            (["Kaito llega", "Yara traiciona.", "Brutus ataca", "Final."], False,
+                             True),  # con puntos sueltos: no es una frase partida
                             (["Kaito llega al pueblo. Yara lo traiciona. Brutus ataca. Huyen al bosque."], False,
                              False),  # la saga entera en un solo texto: un solo «capítulo»
                             (["El iPhone de Ana desaparece en la escuela.", "iPhone despierta en casa de Leo.",
@@ -239,10 +245,22 @@ for saga, cortar, queda in ((["Uno.", "Dos.", "Tres."], True, False),
     hecha = con_saga(saga, cortar)
     rota = any("llegó roto" in a for a in hecha["avisos"])
     assert hecha["saga"] == (saga if queda else []) and rota != queda, (saga, hecha["saga"], hecha["avisos"])
-# La saga de un agente en una sola línea, partida por sus comas en trozos de frase: tampoco se sigue
-s6 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga en una línea",
-                                       "saga": "Llegan al pueblo, descubren la traición y huyen."})
-assert s6["saga"] == [] and any("llegó roto" in a for a in s6["avisos"]), s6
+# Más capítulos que el tope (el usuario pidió 15): los 12 primeros, y dicho
+hecha = con_saga([f"Paso {i}." for i in range(1, 16)])
+assert len(hecha["saga"]) == serie.MAX_SAGA and any("12 primeros capítulos" in a for a in hecha["avisos"]), hecha
+# La saga de un agente: se mira cómo vino. En una sola línea (con o sin comas) o un solo capítulo, no se sigue; con
+# saltos de línea, uno por línea; sus apuntes en minúscula y sin punto son una lista de verdad, y se quedan
+for nombre, saga, queda in (("Una línea", "Llegan al pueblo, Kaito descubre la traición, Yara huye.", None),
+                            ("Una línea JSON", "Kaito llega. Yara traiciona.", None),
+                            ("Un capítulo", ["Kaito llega, Yara traiciona y huyen."], None),
+                            ("Por líneas", "Kaito llega.\nYara traiciona.\nHuyen.",
+                             ["Kaito llega.", "Yara traiciona.", "Huyen."]),
+                            ("Apuntes", ["Kaito arrives in the village", "the elders reveal the curse",
+                                         "Yara betrays him", "the final duel"], True)):
+    escrita = {**biblia, "titulo": f"Saga {nombre}", "saga": saga}
+    s6 = serie.crear_serie("", "", biblia=json.dumps(escrita) if nombre.endswith("JSON") else escrita)
+    rota = any("llegó roto" in a for a in s6["avisos"])
+    assert s6["saga"] == ([] if queda is None else saga if queda is True else queda) and rota == (queda is None), s6
 # Los capítulos en orden de número: «100» no va entre «10» y «11» (el 101 retomaba desde el 99)
 orden = tmp / "orden"
 for n in (2, 10, 100, 11, 99):
@@ -614,8 +632,8 @@ assert "Se quedó como estaba" in falla(serie.rehacer_plano, str(ep), 1, texto="
 assert [f.stat().st_mtime_ns for f in quietos] == fechas and not list(ep.glob("plano_nuevo*"))
 assert serie.guion_grafico(str(ep))[1]["texto"] == "¡Un mapa en el calcetín!"
 assert la_serie("Gato pirata")["episodios"][0]["estado"] == "listo"
-# Cerrando la app con el dibujo nuevo ya hecho (y quizá pagado): no se tira, se pone en su sitio (se anima al rehacer
-# el capítulo) y el corte sigue
+# Cerrando la app con el dibujo nuevo ya hecho: el plano, su guion y su escena se quedan como estaban (como avisa el
+# diálogo de cerrar), y no sobra el dibujo aparte
 from motor import guardia  # noqa: E402
 
 
@@ -627,12 +645,12 @@ def y_cerrar(prompt, ancho, alto, destino):
 
 ia.imagen = y_cerrar
 try:
-    assert falla(serie.rehacer_plano, str(ep), 1, texto="Al cerrar", error=RuntimeError) == "Cancelado"
+    assert "Se quedó como estaba" in falla(serie.rehacer_plano, str(ep), 1, texto="Al cerrar", error=RuntimeError)
 finally:
     guardia.cerrando.clear()
     ia.imagen = dibujar
-assert (ep / "video_final_imagen_01.png").stat().st_mtime_ns != fechas[0] and not list(ep.glob("plano_nuevo*"))
-assert not (ep / "video_final_escena_01.mp4").exists() and serie.guion_grafico(str(ep))[1]["texto"] == "Al cerrar"
+assert [f.stat().st_mtime_ns for f in quietos] == fechas and not list(ep.glob("plano_nuevo*"))
+assert serie.guion_grafico(str(ep))[1]["texto"] == "¡Un mapa en el calcetín!"
 # Gasta 1 imagen aunque al capítulo le falten otras (esas, con «Dibujar lo que falta»)
 ia.imagen = dibujar
 (ep / "video_final_imagen_02.png").unlink()  # sin dibujo, con su escena

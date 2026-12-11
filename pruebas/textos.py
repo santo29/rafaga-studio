@@ -61,6 +61,9 @@ assert ia._normalizar("Llegan, se pelean.\n\n Huyen. ", {"type": "array", "items
     "Llegan, se pelean.", "Huyen."]
 assert ia._normalizar("a,\nb", {"type": "array", "items": {"type": "string"}}) == ["a", "b"]  # la coma: de la lista
 assert ia._normalizar("#viral, #fyp\n#humor", nicho["properties"]["redes"]) == ["#viral", "#fyp", "#humor"]
+# ...pero si no todas la llevan, es del texto (las líneas de una canción, en el repaso de ortografía)
+assert ia._normalizar("Y tú me dices,\nque no\ny yo,\nque sí", {"type": "array", "items": {"type": "string"}}) == [
+    "Y tú me dices,", "que no", "y yo,", "que sí"]
 assert ia._normalizar({"viral": ["Mucho público", "Poca competencia"], "redes": "Instagram Reels, YouTube Shorts"},
                       nicho) == {"viral": "• Mucho público\n• Poca competencia", "redes": ["Instagram Reels", "YouTube Shorts"]}
 assert ia._normalizar("#a #b", nicho["properties"]["redes"]) == ["#a", "#b"]

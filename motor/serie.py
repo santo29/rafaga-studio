@@ -18,7 +18,7 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from . import claves, desde_prompt, diseno, edicion, guardia, ia, memoria, nubes, revision, seguro, video
+from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, revision, seguro, video
 from .idioma import IDIOMAS, actual, t, texto_de_error
 
 CARPETA = Path(__file__).resolve().parent.parent / "datos" / "series"
@@ -33,13 +33,15 @@ _CIERRES = (".", "!", "?", "…", "»", '"', "”", ")", "。")
 
 
 def _partida(plan: list[str]) -> bool:
-    """Una saga mandada en un solo texto y no con un capítulo por elemento: entera en un solo «capítulo», o partida
-    por sus comas en trozos de frase (casi todos siguen al anterior sin punto y en minúscula; un nombre como «iPhone»
-    tras un punto no cuenta). Sin plan, no."""
+    """Una saga que la IA de la app escribió en un solo texto y no con un capítulo por elemento (ia._normalizar ya la
+    partió por sus comas): entera en un solo «capítulo», o en trozos de frase. Se nota en que solo el último cierra la
+    frase, o en que casi todos siguen al anterior sin punto y en minúscula (un nombre como «iPhone» tras un punto no
+    cuenta). Sin plan, no."""
     if len(plan) < 2:
         return len(plan) == 1
-    trozos = sum(c[:1].islower() and not antes.endswith(_CIERRES) for antes, c in zip(plan, plan[1:]))
-    return trozos * 2 > len(plan) - 1
+    cerrado = [c.endswith(_CIERRES) for c in plan]
+    trozos = sum(c[:1].islower() and not cerrado[k] for k, c in enumerate(plan[1:]))
+    return cerrado[-1] and not any(cerrado[:-1]) or trozos * 2 > len(plan) - 1
 LAMINA = (832, 1248)  # cuerpo entero, de pie
 # Las voces de desde_prompt.VOCES que son de mujer
 MUJERES = {"Ramona", "Karina", "Belkys", "Dalia", "Elvira", "Ava", "Francisca", "Denise"}
@@ -342,17 +344,21 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
     titulo, idea = _texto(titulo, 80), _texto(idea, 2000)
     recortes = []
     if biblia is not None:
+        if isinstance(biblia, str):  # como texto JSON: se lee aquí para ver cómo vino su saga (si no vale, lo dice
+            try:                     # de_fuera)
+                biblia = json.loads(biblia)
+            except ValueError:
+                pass
+        saga = biblia.get("saga") if isinstance(biblia, dict) else None
         biblia = ia.de_fuera(biblia, ESQUEMA_BIBLIA_FUERA, t("La biblia de la serie"))
         plan = [c.strip() for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
-        if _partida(plan):
-            biblia, plan = {**biblia, "saga": []}, []
+        # un texto de una línea (se partiría por sus comas en trozos de frase) o un solo capítulo: no es un plan; con
+        # saltos de línea, uno por línea
+        if plan and (len(plan) == 1 or isinstance(saga, str) and "\n" not in saga.strip()):
+            biblia = {**biblia, "saga": []}
             recortes.append(t("El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con "
                               "un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la "
                               "historia."))
-        if len(plan) > MAX_SAGA or any(len(c.strip()) > MAX_LETRAS_SAGA for c in plan):
-            recortes.append(t("El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho "
-                              "en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.",
-                              n=MAX_SAGA, letras=MAX_LETRAS_SAGA))
     elif not titulo and not idea:
         raise ValueError(t("Cuéntame de qué trata la serie."))
     if formato not in video.FORMATOS:
@@ -381,6 +387,12 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
                               "historia."))
     else:
         cuantos = MAX_PERSONAJES  # los que escribió el agente, con el tope de siempre
+    # Lo que pasa del tope (el usuario pidió 15 capítulos, o los escribió un agente) se queda fuera: dicho
+    plan = [c for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
+    if len(plan) > MAX_SAGA or any(len(c.strip()) > MAX_LETRAS_SAGA for c in plan):
+        recortes.append(t("El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho "
+                          "en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.",
+                          n=MAX_SAGA, letras=MAX_LETRAS_SAGA))
     crudos = [p for p in biblia["personajes"] if _texto(p.get("nombre"), 60)][:cuantos]
     if not crudos:
         raise RuntimeError(t("La IA no inventó ningún personaje. Inténtalo de nuevo."))
@@ -741,7 +753,8 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
 def rehacer_plano(episodio: str, i: int, descripcion: str | None = None, texto: str | None = None,
                   aviso: Callable[[str, float], None] = lambda t, f: None) -> dict:
     """Vuelve a dibujar el plano `i` (desde 0) de un capítulo, si se pasa con otra descripción (en inglés) u otro
-    texto, y monta otra vez el video: los demás planos se quedan como están. Gasta 1 imagen, aunque falten otras."""
+    texto, y monta otra vez el video: los demás planos se quedan como están. Gasta 1 imagen, aunque falten otras (y
+    otra si tu IA ve un fallo y rehacerla es gratis)."""
     ep = _capitulo(episodio)
     carpeta, datos = _abrir(ep.parent.parent.name)
     guion = _leer_guion(ep, ep.name)
@@ -766,11 +779,6 @@ def rehacer_plano(episodio: str, i: int, descripcion: str | None = None, texto: 
                               a_proposito=LAMINAS_APOSTA if con_lamina else "")(
                 f"{escena['imagen']}, {datos['estilo']}", *video.FORMATOS[datos["formato"]], nuevo)
     except Exception as e:
-        if guardia.cerrando.is_set() and nuevo.is_file():  # cerrando la app: lo ya dibujado (quizá pagado) se queda
-            diseno.escribir_json(ep / "guion.json", guion)
-            os.replace(nuevo, _imagen(ep, i))
-            (ep / f"video_final_escena_{i:02d}.mp4").unlink(missing_ok=True)  # se anima al rehacer el capítulo
-            raise
         nuevo.unlink(missing_ok=True)
         raise RuntimeError(t("El plano {n} no se pudo dibujar ({causa}). Se quedó como estaba.", n=i + 1,
                              causa=texto_de_error(e).replace("\n", " · ")[:300])) from None

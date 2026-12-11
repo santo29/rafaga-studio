@@ -263,10 +263,15 @@ def _normalizar(datos, esquema: dict):
     if tipo == "array" and isinstance(datos, str) and esquema.get("items", {}).get("type") == "string":
         # Por líneas si las trae (un plan escrito en un texto: las comas son de cada frase); si no, por comas; por
         # espacios solo si todo son #hashtags: «Instagram Reels, YouTube Shorts» no se parte en cuatro. Por líneas, la
-        # coma del final de cada una es la de la lista («a,\nb»), no del texto
+        # coma del final es la de la lista («a,\nb») si todas menos la última la llevan; si no, es del texto (una
+        # línea de una canción que acaba en coma)
         texto, trozos = datos.strip(), []
-        for parte in texto.splitlines() if "\n" in texto else re.split(r"\s*,\s*", texto):
-            parte = parte.strip().rstrip(",;").rstrip()
+        partes = [p.strip() for p in texto.splitlines()] if "\n" in texto else re.split(r"\s*,\s*", texto)
+        llenas = [p for p in partes if p]
+        if "\n" in texto and len(llenas) > 1 and all(p.endswith((",", ";")) for p in llenas[:-1]):
+            partes = [p.rstrip(",;").rstrip() for p in partes]
+        for parte in partes:
+            parte = parte.strip()
             palabras = parte.replace(",", " ").split()
             trozos += palabras if palabras and all(p.startswith("#") for p in palabras) else [parte] if parte else []
         return trozos
@@ -686,7 +691,8 @@ _CORTE = contextvars.ContextVar("corte", default=None)
 
 @contextlib.contextmanager
 def vigilar_corte():
-    """Dentro, se apunta en la lista que da si una respuesta aceptada llegó cortada (por largo, o reparada): cumple el
+    """Dentro, se apunta en la lista que da si una respuesta aceptada llegó cortada (por largo, o con su JSON abierto
+    al final; una reparada por dentro, no): cumple el
     esquema, pero un campo opcional del final (el plan de una saga) puede venir a medias o faltarle lo último."""
     marca = []
     token = _CORTE.set(marca)
@@ -700,7 +706,8 @@ def _abierto(texto: str) -> bool:
     """Si el JSON del texto se queda abierto al final (llaves, corchetes o un texto sin cerrar): así queda una
     respuesta cortada por largo. Una entera con fallos por dentro (una coma que falta, claves sin comillas, un
     comentario) se repara igual, pero no está cortada: no cuenta. Con comillas impares (una sin escapar dentro de un
-    texto, o cortada dentro de uno) decide si acaba en su llave."""
+    texto, o cortada dentro de uno) decide lo que hay tras la última llave: un texto abierto es un corte; nada, la
+    valla ``` o una frase de cortesía («Espero que te sirva.»), no."""
     abiertos, en_texto, escape = 0, False, False
     for letra in texto[max(texto.find("{"), 0):]:
         if en_texto:
@@ -717,7 +724,7 @@ def _abierto(texto: str) -> bool:
         elif letra in "}]":
             abiertos -= 1
     if en_texto:
-        return not texto.strip().removesuffix("```").rstrip().endswith("}")
+        return '"' in texto[texto.rfind("}") + 1:]
     return abiertos > 0
 
 

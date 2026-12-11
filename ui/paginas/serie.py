@@ -376,7 +376,8 @@ class PaginaSerie(PaginaTrabajo):
         texto.setToolTip(p["texto"])
         lay.addWidget(texto)
         rehacer = boton(f"✨  {t('Rehacer plano')}")
-        rehacer.setToolTip(t("Lo vuelve a dibujar y monta otra vez el video (gasta 1 imagen)"))
+        rehacer.setToolTip(t("Lo vuelve a dibujar y monta otra vez el video (gasta 1 imagen; otra si tu IA ve un "
+                             "fallo y es gratis)"))
         rehacer.clicked.connect(lambda _, i=i: self._rehacer_plano(i))
         lay.addWidget(rehacer)
         return caja

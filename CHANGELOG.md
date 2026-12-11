@@ -28,12 +28,13 @@ All notable changes to Ráfaga Studio are documented in this file.
   summary. What you ask for a chapter comes before the plan. After the plan, the next chapter starts the next
   saga and the following ones continue it. With the free AI without a key, the request is shortened (fewer
   past chapters and only the nearby part of the plan) so that it fits. The plan is optional: if the AI does
-  not write it, or its answer comes back cut off (the service says so, the last chapter is unfinished, or the
-  saga comes as a single text instead of one chapter per element; the free AI cuts long answers), or the
-  series was created before this version, chapters follow the story as before; a plan that is not used is
-  mentioned in the notes. An agent connected by MCP can send its own saga in the bible ("saga", optional, one
-  chapter per element, from 2 to 12 chapters of 400 characters; anything beyond is not used, and the notes say
-  so). When the agent writes a chapter's script itself, following the plan is up to the agent.
+  not write it, or its answer comes back cut off (the service says so, its JSON is left open, or the last
+  chapter is unfinished; the free AI cuts long answers) or as a single text instead of one chapter per
+  element, or the series was created before this version, chapters follow the story as before; a plan that is
+  not used is mentioned in the notes. The plan keeps at most 12 chapters of 400 characters; anything beyond is
+  not used, and the notes say so. An agent connected by MCP can send its own saga in the bible ("saga",
+  optional, one chapter per element, at least 2; a single line of text is not used). When the agent writes a
+  chapter's script itself, following the plan is up to the agent.
 - The text of AI designs gets the same spelling pass as videos (free with Groq), without changing its words.
 
 ### Fixed

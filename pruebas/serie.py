@@ -207,24 +207,42 @@ assert s3["saga"] == ["Llegan, se pelean y huyen.", "Se reconcilian, por fin."]
 assert not any("plan de la saga" in a for a in s3["avisos"]), s3["avisos"]
 s4 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga larga", "saga": [f"Capítulo {i}" for i in range(20)]})
 assert len(s4["saga"]) == serie.MAX_SAGA and any("12 primeros capítulos" in a for a in s4["avisos"]), s4["avisos"]
-# La IA de la app con la respuesta cortada a mitad del plan (la gratis corta las largas): sin plan, no uno roto que
-# empezaba otra saga sin cerrar esta (un plan en un solo texto se parte por líneas en ia._normalizar: pruebas/textos)
+# La IA de la app con la respuesta cortada (la gratis corta las largas, y la saga va al final): sin plan, no uno roto
+# que empezaba otra saga sin cerrar esta, y dicho. Cortada: lo dice el servicio (vigilar_corte), o el último capítulo
+# sin punto donde los otros lo llevan, o capítulos partidos a mitad de frase (una saga en un solo texto, por comas;
+# con saltos de línea se parte por líneas en ia._normalizar: pruebas/textos). Un plan corto pero entero (el usuario
+# pidió 4 capítulos) o escrito todo sin puntos, se queda
 texto_antes = ia.texto_json
-for saga in (["Uno.", "Dos.", "Tres."], [f"Paso {i}." for i in range(1, 7)] + ["Kaito descubre que la esp"]):
-    ia.texto_json = lambda i, p, e, saga=saga, **k: {**pensar(i, p, e), "saga": saga}
+
+
+def con_saga(saga, cortar=False):
+    def falsa(i, p, e, **k):
+        if cortar:
+            ia._CORTE.get().append("length")
+        return {**pensar(i, p, e), "saga": saga}
+    ia.texto_json = falsa
     try:
-        hecha = serie.crear_serie("Cortada", "idea")
+        return serie.crear_serie("Plan", "idea")
     finally:
         ia.texto_json = texto_antes
-    assert hecha["saga"] == [] and any("llegó incompleto" in a for a in hecha["avisos"]), hecha
-# Un plan entero escrito sin puntos finales (pasa) se queda: solo falta el punto al último si los otros lo llevan
-sin_puntos = [f"Paso {i}" for i in range(1, 7)]
-ia.texto_json = lambda i, p, e, **k: {**pensar(i, p, e), "saga": sin_puntos}
-try:
-    hecha = serie.crear_serie("Sin puntos", "idea")
-finally:
-    ia.texto_json = texto_antes
-assert hecha["saga"] == sin_puntos and not any("llegó incompleto" in a for a in hecha["avisos"]), hecha
+
+
+for saga, cortar, queda in ((["Uno.", "Dos.", "Tres."], True, False),
+                            ([f"Paso {i}." for i in range(1, 7)] + ["Kaito descubre que la esp"], False, False),
+                            (["Llegan al pueblo", "descubren la traición y huyen."], False, False),
+                            (["Kaito llega al pueblo. Yara lo traiciona. Brutus ataca. Huyen al bosque."], False,
+                             False),  # la saga entera en un solo texto: un solo «capítulo»
+                            (["El iPhone de Ana desaparece en la escuela.", "iPhone despierta en casa de Leo.",
+                              "iPhone vuelve con Ana."], False, True),  # un nombre en minúscula tras un punto
+                            (["Uno.", "Dos.", "Tres.", "Cuatro."], False, True),
+                            ([f"Paso {i}" for i in range(1, 7)], False, True)):
+    hecha = con_saga(saga, cortar)
+    rota = any("llegó roto" in a for a in hecha["avisos"])
+    assert hecha["saga"] == (saga if queda else []) and rota != queda, (saga, hecha["saga"], hecha["avisos"])
+# La saga de un agente en una sola línea, partida por sus comas en trozos de frase: tampoco se sigue
+s6 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga en una línea",
+                                       "saga": "Llegan al pueblo, descubren la traición y huyen."})
+assert s6["saga"] == [] and any("llegó roto" in a for a in s6["avisos"]), s6
 # Los capítulos en orden de número: «100» no va entre «10» y «11» (el 101 retomaba desde el 99)
 orden = tmp / "orden"
 for n in (2, 10, 100, 11, 99):
@@ -593,9 +611,28 @@ ia.imagen = sin_cuota
 quietos = [ep / n for n in ("video_final_imagen_01.png", "video_final_escena_01.mp4", "video_final.mp4", "guion.json")]
 fechas = [f.stat().st_mtime_ns for f in quietos]
 assert "Se quedó como estaba" in falla(serie.rehacer_plano, str(ep), 1, texto="Otro", error=RuntimeError)
-assert [f.stat().st_mtime_ns for f in quietos] == fechas and not (ep / "plano_nuevo.png").exists()
+assert [f.stat().st_mtime_ns for f in quietos] == fechas and not list(ep.glob("plano_nuevo*"))
 assert serie.guion_grafico(str(ep))[1]["texto"] == "¡Un mapa en el calcetín!"
 assert la_serie("Gato pirata")["episodios"][0]["estado"] == "listo"
+# Cerrando la app con el dibujo nuevo ya hecho (y quizá pagado): no se tira, se pone en su sitio (se anima al rehacer
+# el capítulo) y el corte sigue
+from motor import guardia  # noqa: E402
+
+
+def y_cerrar(prompt, ancho, alto, destino):
+    dibujar(prompt, ancho, alto, destino)
+    guardia.cerrando.set()
+    raise RuntimeError("Cancelado")
+
+
+ia.imagen = y_cerrar
+try:
+    assert falla(serie.rehacer_plano, str(ep), 1, texto="Al cerrar", error=RuntimeError) == "Cancelado"
+finally:
+    guardia.cerrando.clear()
+    ia.imagen = dibujar
+assert (ep / "video_final_imagen_01.png").stat().st_mtime_ns != fechas[0] and not list(ep.glob("plano_nuevo*"))
+assert not (ep / "video_final_escena_01.mp4").exists() and serie.guion_grafico(str(ep))[1]["texto"] == "Al cerrar"
 # Gasta 1 imagen aunque al capítulo le falten otras (esas, con «Dibujar lo que falta»)
 ia.imagen = dibujar
 (ep / "video_final_imagen_02.png").unlink()  # sin dibujo, con su escena
@@ -734,6 +771,27 @@ try:
     assert any("la imagen de la escena 2 (letras raras) y se rehízo gratis" in a for a in e4["avisos"]), e4["avisos"]
     assert any("falló (402 sin saldo): 2, 3. Los personajes" in a for a in e4["avisos"]), e4["avisos"]
     assert not any(con for _, con in aposta), aposta
+    # «Rehacer» un plano también lo mira tu IA (antes llegaba al video sin mirarlo), y lo dice
+    miradas.clear()
+    r = serie.rehacer_plano(e3["carpeta"], 0)
+    assert any("la imagen de la escena 1 (letras raras) y se rehízo gratis" in a for a in r["avisos"]), r["avisos"]
+    assert not list(Path(e3["carpeta"]).glob("plano_nuevo*")) and not list(Path(e3["carpeta"]).glob(".revision*"))
+    # Con la edición gratis (tu IA de imágenes sin saldo: edita Cloudflare), el plano con lámina se rehace; si esa
+    # edición falla, se queda el primero con su lámina: no se redibuja sin ella ni deja sin lámina a los siguientes
+    miradas.clear()
+    imagenes.clear()
+    gratis_real = revision.imagenes_gratis
+    revision.imagenes_gratis = lambda con_referencia=False: True
+    ia.imagen_con_producto = lambda p, ref, w, h, d, **k: (
+        (_ for _ in ()).throw(RuntimeError("Cloudflare falló")) if p.startswith("no text") else dibujar(p, w, h, d))
+    try:
+        e5 = serie.crear_episodio("La IA eligió", planos=3)
+    finally:
+        revision.imagenes_gratis = gratis_real
+    assert any("la imagen de la escena 2 (letras raras) y no se pudo rehacer (Cloudflare falló)" in a
+               for a in e5["avisos"]), e5["avisos"]
+    assert not any("sin la lámina" in a for a in e5["avisos"]), e5["avisos"]
+    assert not any(p.startswith("no text. Kaito") for p in imagenes), imagenes
     # El capítulo del agente (guion.json con su marca), rehecho desde la app sin guion: ni una mirada
     miradas.clear()
     (Path(e["carpeta"]) / "video_final_imagen_00.png").unlink()

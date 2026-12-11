@@ -149,7 +149,8 @@ def crear(cancion: str, titulo: str = "", letra: str = "", genero: str = "", for
 
     partes, animar_ia, ultima, de_donde = [], True, None, ""
     pagados = 0  # con Kling o Seedance, cada escena animada se paga (hasta MAX_ESCENAS)
-    dibujar = revision.imagenes(ia.imagen, notas, revision.imagenes_gratis())  # tu IA la mira antes de animarla
+    # tu IA la mira antes de animarla
+    dibujar = revision.imagenes(ia.imagen, notas, lambda _: revision.imagenes_gratis())
     try:
         for i, descripcion in enumerate(escenas):
             guardia.sin_cerrar()  # cerrando la app: la escena siguiente ya no se hace (su imagen se tomaba por fallida)

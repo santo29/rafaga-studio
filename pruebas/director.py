@@ -109,6 +109,22 @@ try:
     r = ia._texto_gratis("instrucciones", "pedido", director.ESQUEMA)
     assert r["mensaje"] == "Hola" and len(enviados) == 2  # el ejemplo sin rellenar no vale: se pide otra vez
     assert '"required"' not in enviados[0]["messages"][0]["content"]  # no ve el esquema técnico (lo copiaba)
+    # Una respuesta aceptada pero cortada (por largo, o con su JSON abierto al final) se apunta para quien lo
+    # vigila: un campo opcional del final (el plan de una saga) puede venir a medias
+    for contenido, motivo, cortada in (('{"mensaje": "Hola", "herramienta": "", "argumentos": "{}"}', "stop", []),
+                                       ('{"mensaje": "Hola", "herramienta": "", "argumentos": "{}"}', "length",
+                                        ["length"]),
+                                       ('{"mensaje": "Hola", "herramienta": "", "argumentos": "{', "stop",
+                                        ["abierta"]),
+                                       # entera, con una coma de menos: se repara, pero no está cortada
+                                       ('{"mensaje": "Hola" "herramienta": "", "argumentos": "{}"}', "stop", [])):
+        Respuesta.json = lambda self, motivo=motivo: {"choices": [{"message": {"content": self.contenido},
+                                                                  "finish_reason": motivo}]}
+        enviados[:], respuestas[:] = [], [contenido]
+        with ia.vigilar_corte() as marca:
+            assert ia._texto_gratis("instrucciones", "pedido", director.ESQUEMA)["mensaje"] == "Hola"
+        assert marca == cortada, (motivo, marca)
+    ia._apuntar_corte("length", "{}")  # sin nadie vigilando, nada
 finally:
     ia.seguro.pedir, ia.time.sleep = _pedir, _dormir
 # Cuánto esperar antes del siguiente pedido: lo que dice el propio servicio al pasarse (su ritmo, que cambió de 30 a 45
@@ -375,9 +391,13 @@ abiertos, oidos, rehechos = [], [], []
 sounddevice.InputStream = lambda **k: abiertos.append(k) or Micro(frase + [silencio] * 100)
 # El de PortAudio al abrir la app: el 1 de lista_pa (el portátil), sea cual sea el de este PC. default.device se
 # cambia por dentro (es el mismo objeto): se guarda una copia de lo que tenía para dejarlo igual
-_por_defecto = list(sounddevice.default.device._pair)
+_por_defecto, _vistos = list(sounddevice.default.device._pair), voz._VISTOS[0]
 sounddevice.default.device = (1, None)
 try:
+    # PortAudio leyó estos dos al abrirse (voz.portaudio lo apunta): el primer «Hablar» no rehace su lista (mientras se
+    # rehace, lo que dices se pierde). El PortAudio de este PC nunca se rehace desde aquí
+    sounddevice._terminate, sounddevice._initialize = lambda: rehechos.append(1), lambda: None
+    voz._VISTOS[0] = sorted([portatil, audifonos])
     voz.micros_windows = lambda: [(portatil, True, {"consola", "multimedia"}), (audifonos, False, {"comunicaciones"})]
     sounddevice.query_devices = lambda: lista_pa(portatil, audifonos)
     assert len(voz.escuchar(threading.Event(), micro=oidos.append))
@@ -385,7 +405,7 @@ try:
     # Si el de por defecto no está silenciado, escucha con él, como siempre (y no hay nada que decir)
     voz.micros_windows = lambda: [(portatil, False, {"consola", "multimedia"}), (audifonos, False, {"comunicaciones"})]
     voz.escuchar(threading.Event(), micro=oidos.append)
-    assert abiertos[-1]["device"] is None and oidos == [audifonos]
+    assert abiertos[-1]["device"] is None and oidos == [audifonos] and rehechos == []
     # Los audífonos se encendieron con la app abierta: PortAudio aún no los tiene y se rehace su lista...
     lista = [lista_pa(portatil)]
     sounddevice.query_devices = lambda: lista[0]
@@ -482,35 +502,54 @@ try:
     finally:
         sounddevice.Stream = _flujo
     assert [f[0] for f in flujos] == [(3, None), (3, None), (2, None)], flujos
-    # Desenchufado con la app abierta: PortAudio aún lo tiene, con su número viejo, y abrirlo falla. Se rehace la lista:
-    # si ya no está, se dice (antes, el error en crudo de PortAudio); si cambió de número, se graba con él
-    muertos = {2}
+    # Un micrófono desenchufado, u otro conectado, con la app abierta: PortAudio tiene su lista vieja y sus números
+    # apuntan a otro aparato (se grababa con el del portátil sin aviso). La cabina la pone al día si Windows tiene
+    # otros micrófonos: si el elegido ya no está, lo dice sin abrir nada; si cambió de número, graba con él
+    muertos, hay_salida = {2}, [True]
 
     class Viejo(Flujo):
         def __init__(self, **k):
             super().__init__(**k)
             if k["device"][0] in muertos:
                 raise sounddevice.PortAudioError("Invalid device [PaErrorCode -9996]")
-    sounddevice.query_devices = lambda: lista[0]
-    sounddevice.Stream = Viejo
+
+    def consulta(*a, kind=None, **k):
+        if kind == "output" and not hay_salida[0]:
+            raise sounddevice.PortAudioError("Error querying device -1")
+        return lista[0] if kind is None else {"name": "Speakers"}
+    usb, otro_usb = ("USB Mic", False, set(), 4), ("Otro", False, set(), 4)
+    sounddevice.query_devices, sounddevice.Stream = consulta, Viejo
     try:
-        for despues, sale in ((lista_pa(portatil), "ya no está conectado"), (lista_pa(portatil, "Otro", "USB Mic"), None)):
-            lista[0], flujos[:] = lista_pa(portatil, "USB Mic"), []
+        casos = (([(portatil, False, {"consola"}, 4)], lista_pa(portatil), "ya no está conectado", []),
+                 ([(portatil, False, {"consola"}, 4), otro_usb, usb], lista_pa(portatil, "Otro", "USB Mic"), None,
+                  [(3, None)]))
+        for windows, despues, sale, abiertos_ok in casos:
+            lista[0], flujos[:], voz._VISTOS[0] = lista_pa(portatil, "USB Mic"), [], ["USB Mic", portatil]
+            voz.micros_windows = lambda windows=windows: windows
             sounddevice._initialize = lambda despues=despues: lista.__setitem__(0, despues)
             try:
                 cabina.grabar(pista, tmp / "toma6.wav", threading.Event(), ("USB Mic", 0))
-                assert sale is None and [f[0] for f in flujos] == [(2, None), (3, None)], flujos
+                assert sale is None, "debía avisar"
             except RuntimeError as e:
                 assert sale and sale in str(e) and "USB Mic" in str(e), e
-        # Con el de por defecto, sin nombre que buscar: el aviso de siempre, no el error de PortAudio
+            assert [f[0] for f in flujos] == abiertos_ok, flujos
+        # Sin cambios en Windows no se rehace nada... salvo si abrirlo falla igual: se rehace una vez y se vuelve a
+        # elegir (antes, el error en crudo de PortAudio)
+        lista[0], flujos[:] = lista_pa(portatil, "USB Mic"), []
+        cabina.grabar(pista, tmp / "toma6.wav", threading.Event(), ("USB Mic", 0))
+        assert [f[0] for f in flujos] == [(2, None), (3, None)], flujos
+        # Con el de por defecto que no abre: el aviso de siempre, no el error de PortAudio; y si lo que falta es la
+        # salida (la pista no tiene dónde sonar), se dice eso y no se culpa al micrófono
         muertos.add(None)
         voz.micros_windows = lambda: [(portatil, False, {"consola"}, 4)]
-        lista[0] = lista_pa(portatil)
-        try:
-            cabina.grabar(pista, tmp / "toma7.wav", threading.Event())
-            raise AssertionError("sin micrófono que abrir, la cabina debe avisar")
-        except RuntimeError as e:
-            assert "No encuentro un micrófono que funcione" in str(e), e
+        sounddevice._initialize = lambda: lista.__setitem__(0, lista_pa(portatil))
+        for salida, sale in ((True, "No encuentro un micrófono que funcione"), (False, "No hay dónde sonar la pista")):
+            hay_salida[0] = salida
+            try:
+                cabina.grabar(pista, tmp / "toma7.wav", threading.Event())
+                raise AssertionError("sin poder abrir, la cabina debe avisar")
+            except RuntimeError as e:
+                assert sale in str(e), e
     finally:
         sounddevice.Stream = _flujo
     assert voz._EN_USO[0] == 0
@@ -525,6 +564,7 @@ finally:
     sounddevice.InputStream, sounddevice.query_devices = _entrada, _lista
     sounddevice._terminate, sounddevice._initialize = _rehacer
     sounddevice.default.device._pair[:] = _por_defecto
+    voz._VISTOS[0] = _vistos
 reales = _micros()  # el Core Audio real responde sin grabar (y nunca tumba la app)
 assert reales is None or all(isinstance(n, str) and isinstance(m, bool) and isinstance(r, set)
                              and (f is None or isinstance(f, int)) for n, m, r, f in reales)

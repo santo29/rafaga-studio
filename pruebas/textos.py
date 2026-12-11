@@ -59,6 +59,8 @@ nicho = {"type": "object", "properties": {"viral": {"type": "string"}, "redes": 
 # Un texto con varias líneas donde va una lista: una por línea (las comas son de cada frase, p. ej. un plan de saga)
 assert ia._normalizar("Llegan, se pelean.\n\n Huyen. ", {"type": "array", "items": {"type": "string"}}) == [
     "Llegan, se pelean.", "Huyen."]
+assert ia._normalizar("a,\nb", {"type": "array", "items": {"type": "string"}}) == ["a", "b"]  # la coma: de la lista
+assert ia._normalizar("#viral, #fyp\n#humor", nicho["properties"]["redes"]) == ["#viral", "#fyp", "#humor"]
 assert ia._normalizar({"viral": ["Mucho público", "Poca competencia"], "redes": "Instagram Reels, YouTube Shorts"},
                       nicho) == {"viral": "• Mucho público\n• Poca competencia", "redes": ["Instagram Reels", "YouTube Shorts"]}
 assert ia._normalizar("#a #b", nicho["properties"]["redes"]) == ["#a", "#b"]

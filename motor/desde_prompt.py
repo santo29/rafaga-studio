@@ -620,7 +620,7 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
         # cada escena antes de animarla (revision); la foto del usuario, no
         con_foto = revision.imagenes(lambda p, w, h, d: ia.imagen_con_producto(p, foto, w, h, d, realista=False,
                                                                                avisos=notas),
-                                     notas, revision.imagenes_gratis(con_referencia=True),
+                                     notas, lambda _: revision.imagenes_gratis(con_referencia=True),
                                      a_proposito=revision.A_PROPOSITO.format(
                                          que="lo que sale (persona, mascota u objeto)"))
 
@@ -628,7 +628,7 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
             if destino.name == "video_final_imagen_00.png":  # por su número (con animado, la 1ª puede no pasar aquí)
                 return ia.guardar_imagen(foto.read_bytes(), destino)  # un PNG de verdad, aunque la foto sea JPG
             return con_foto(p, w, h, destino)
-    dibujar = crear_imagen or revision.imagenes(ia.imagen, notas, revision.imagenes_gratis())
+    dibujar = crear_imagen or revision.imagenes(ia.imagen, notas, lambda _: revision.imagenes_gratis())
     cobrados = set()  # escenas que hablan cobradas sin llegar: montar no las paga otra vez con un clip mudo
     # el primer fotograma de una escena que habla (Kling, Seedance) se mira antes de pagarla
     hablados = clips_hablados(guion, carpeta, formato, aviso, foto, notas, dibujar, quien, cobrados) \

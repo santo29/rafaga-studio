@@ -317,9 +317,9 @@ def crear_serie(titulo: str, idea: str, estilo: str = "Cartoon 2D", personajes: 
 
     biblia (opcional): si tú la escribes, no se usa la IA de texto de la app. Forma: {"titulo", "sinopsis",
     "personajes": [{"nombre", "descripcion": apariencia FIJA y concreta en inglés (50-80 palabras), "personalidad",
-    "genero": hombre o mujer}], "saga" (opcional): el plan de la saga, un capítulo por elemento, en orden (lo que pasa
-    y el giro con que termina, como mucho 400 letras cada uno; se guardan los 12 primeros)}: cada capítulo que escriba
-    la app lo sigue; el siguiente al plan empieza la saga nueva y los de después la siguen."""
+    "genero": hombre o mujer}], "saga" (opcional): el plan de la saga, un capítulo por elemento (al menos 2), en
+    orden (lo que pasa y el giro con que termina, como mucho 400 letras cada uno; se guardan los 12 primeros)}: cada
+    capítulo que escriba la app lo sigue; el siguiente al plan empieza la saga nueva y los de después la siguen."""
     return _json(serie.crear_serie(titulo, idea, estilo, personajes, formato, aviso=_aviso(), biblia=biblia,
                                    voz=_voz(voz)))
 

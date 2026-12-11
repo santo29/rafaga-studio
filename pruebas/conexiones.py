@@ -517,6 +517,8 @@ enviados = []  # (servicio, lo que se le mandó) de cada pedido a una IA compati
 
 
 class OpenAIFalso:
+    motivo = None  # finish_reason de la respuesta
+
     def __init__(self, api_key, base_url, **k):
         self.base = base_url
         self.chat = types.SimpleNamespace(completions=types.SimpleNamespace(create=self.crear))
@@ -527,7 +529,8 @@ class OpenAIFalso:
             raise openai.APIStatusError("402", body=SIN_SALDO, response=httpx.Response(402, request=pedido,
                                                                                          json=SIN_SALDO))
         return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(
-            content='{"palabra": "listo"}'))], usage=types.SimpleNamespace(prompt_tokens=100, completion_tokens=10))
+            content='{"palabra": "listo"}'), finish_reason=self.motivo)],
+            usage=types.SimpleNamespace(prompt_tokens=100, completion_tokens=10))
 
 
 class ClaudeSinSaldo:  # Claude sin saldo responde 400, no 402: tampoco cobra y otra IA sí puede
@@ -552,6 +555,13 @@ try:
     assert gemini["motivo"] == "402: Your prepayment credits are depleted."
     assert (groq["proveedor"], groq["resultado"], groq["costo"]) == ("groq", "ok", 0.0), groq  # Groq: gratis
     assert claves.estados()["gemini"]["estado"] == "sin_saldo"  # el próximo trabajo ya avisa antes
+    # Una respuesta aceptada pero cortada por largo se apunta para quien lo vigila (el plan de una saga va al final)
+    for motivo, cortada in (("stop", []), ("length", ["length"])):
+        OpenAIFalso.motivo = motivo
+        with ia.vigilar_corte() as marca:
+            assert ia.texto_json("i", "p", esquema) == {"palabra": "listo"}
+        assert marca == cortada, (motivo, marca)
+    OpenAIFalso.motivo = None
     # Ya se sabe que Gemini no tiene saldo: los siguientes pedidos ni le preguntan (cada paso del Director esperaba
     # 1-3 s su 402) y van directo a Groq; en la actividad queda que se saltó y por qué, sin gastar un pedido
     enviados.clear()

@@ -18,12 +18,28 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, revision, seguro, video
+from . import claves, desde_prompt, diseno, edicion, guardia, ia, memoria, nubes, revision, seguro, video
 from .idioma import IDIOMAS, actual, t, texto_de_error
 
 CARPETA = Path(__file__).resolve().parent.parent / "datos" / "series"
 MAX_PERSONAJES, MAX_PLANOS, MAX_EPISODIOS = 6, 40, 200
 MAX_SAGA, MAX_LETRAS_SAGA = 12, 400  # capítulos del plan de una saga y letras de cada uno
+# Para tu IA, al mirar un plano dibujado con la lámina: lo que lleva aposta no es un fallo
+LAMINAS_APOSTA = ("Lleva aposta a los personajes de sus láminas de referencia, con su ropa, sus colores y lo que "
+                  "lleven escrito: eso no es un fallo.")
+
+
+_CIERRES = (".", "!", "?", "…", "»", '"', "”", ")", "。")
+
+
+def _partida(plan: list[str]) -> bool:
+    """Una saga mandada en un solo texto y no con un capítulo por elemento: entera en un solo «capítulo», o partida
+    por sus comas en trozos de frase (casi todos siguen al anterior sin punto y en minúscula; un nombre como «iPhone»
+    tras un punto no cuenta). Sin plan, no."""
+    if len(plan) < 2:
+        return len(plan) == 1
+    trozos = sum(c[:1].islower() and not antes.endswith(_CIERRES) for antes, c in zip(plan, plan[1:]))
+    return trozos * 2 > len(plan) - 1
 LAMINA = (832, 1248)  # cuerpo entero, de pie
 # Las voces de desde_prompt.VOCES que son de mujer
 MUJERES = {"Ramona", "Karina", "Belkys", "Dalia", "Elvira", "Ava", "Francisca", "Denise"}
@@ -327,7 +343,12 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
     recortes = []
     if biblia is not None:
         biblia = ia.de_fuera(biblia, ESQUEMA_BIBLIA_FUERA, t("La biblia de la serie"))
-        plan = [c for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
+        plan = [c.strip() for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
+        if _partida(plan):
+            biblia, plan = {**biblia, "saga": []}, []
+            recortes.append(t("El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con "
+                              "un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la "
+                              "historia."))
         if len(plan) > MAX_SAGA or any(len(c.strip()) > MAX_LETRAS_SAGA for c in plan):
             recortes.append(t("El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho "
                               "en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.",
@@ -342,20 +363,22 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
     if biblia is None:
         aviso(t("La IA está creando la serie y sus personajes…"), 0.05)
         # con el estilo, la apariencia que escribe encaja con el dibujo (un gato de caricatura no es uno de cine)
-        biblia = ia.texto_json(INSTRUCCIONES_SERIE.replace("{idioma}", IDIOMAS[desde_prompt.idioma_codigo(voz)]),
-                               f"Título: {titulo or '(elígelo tú)'}\nIdea: {idea or titulo}\nPersonajes: {cuantos}"
-                               + (f"\nEstilo de dibujo: {estilo}" if estilo else "") + memoria.para("dibujos"),
-                               ESQUEMA_SERIE)
-        # Un plan corto o con el último capítulo a medias es una respuesta cortada (la IA gratis corta las largas y la
-        # saga va al final): sin su cierre, el capítulo siguiente al plan empezaba otra saga sin acabar esta. Mejor sin
-        # plan (la serie sigue la historia, como las de antes), y dicho. A medias: sin punto donde los otros lo llevan
+        with ia.vigilar_corte() as cortada:
+            biblia = ia.texto_json(INSTRUCCIONES_SERIE.replace("{idioma}", IDIOMAS[desde_prompt.idioma_codigo(voz)]),
+                                   f"Título: {titulo or '(elígelo tú)'}\nIdea: {idea or titulo}\nPersonajes: {cuantos}"
+                                   + (f"\nEstilo de dibujo: {estilo}" if estilo else "") + memoria.para("dibujos"),
+                                   ESQUEMA_SERIE)
+        # Una respuesta cortada (la IA gratis corta las largas, y la saga va al final) deja el plan sin su clímax o
+        # con el último capítulo a medias: el capítulo siguiente al plan empezaba otra saga sin acabar esta. Mejor sin
+        # plan (la serie sigue la historia, como las de antes), y dicho. Si el servicio no dice que cortó: el último
+        # sin punto donde los otros lo llevan
         plan = [c.strip() for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
-        cerrado = [c.endswith((".", "!", "?", "…", "»", '"', "”", ")", "。")) for c in plan]
-        if plan and (len(plan) < 6 or not cerrado[-1] and sum(cerrado[:-1]) * 2 > len(plan) - 1):
+        cerrado = [c.endswith(_CIERRES) for c in plan]
+        if plan and (cortada or _partida(plan) or not cerrado[-1] and sum(cerrado[:-1]) * 2 > len(plan) - 1):
             biblia["saga"] = []
-            recortes.append(t("El plan de la saga llegó incompleto (menos de 6 capítulos o el último a medias; la IA "
-                              "gratis corta las respuestas largas): la serie se guardó sin plan y cada capítulo sigue "
-                              "la historia."))
+            recortes.append(t("El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con "
+                              "un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la "
+                              "historia."))
     else:
         cuantos = MAX_PERSONAJES  # los que escribió el agente, con el tope de siempre
     crudos = [p for p in biblia["personajes"] if _texto(p.get("nombre"), 60)][:cuantos]
@@ -577,7 +600,7 @@ def _plan(datos: dict, numero: int, cerca: int | None = None) -> str:
 
 def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0,
                    aviso: Callable[[str, float], None] = lambda t, f: None, guion: dict | None = None,
-                   dibujar: bool = True) -> dict:
+                   dibujar: bool = True, notas_previas: list | None = None) -> dict:
     """Escribe el capítulo siguiente (o rehace el `numero` que ya existe, con su mismo guion y las imágenes que ya
     salieron) y lo convierte en video: imagen, animación y voz de cada plano. Queda también como proyecto del editor.
     Si no sale ningún dibujo no hay video: el guion queda guardado (estado «sin_dibujos») y se avisa con un error.
@@ -593,7 +616,7 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
         raise ValueError(t("El número de capítulo va de 1 a {n}.", n=MAX_EPISODIOS))
     ep = carpeta / "episodios" / f"{numero:02d}" if numero else None
     rehacer = bool(ep and (ep / "guion.json").is_file() and escrito is None)
-    notas = []
+    notas = list(notas_previas or [])  # lo que vio tu IA en un plano rehecho: en la misma lista, sin repetir
     if rehacer:
         guion = _leer_guion(ep, numero)
     else:
@@ -666,17 +689,18 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
         with revision.apagada(revision.apagada_ahora() or bool(guion.get("sin_revision"))):
             # tu IA mira cada plano antes de animarlo; el que lleva la lámina se edita con ella, y eso puede cobrar.
             # Si la llevó se mira ya dibujado: si la edición falla en ese plano, sale sin ella (y gratis)
-            gratis_con, gratis_sin = revision.imagenes_gratis(con_referencia=True), revision.imagenes_gratis()
-
             def con_su_lamina(destino):
                 i = int(Path(destino).stem.rsplit("_", 1)[1])
                 ref = escenas[i]["ref"]
                 return bool(ref and lamina(carpeta, ref).is_file() and ia.puede_referencia()
                             and i + 1 not in sin_lamina.get("planos", []))
+            def rehacer_mirado(prompt, ancho, alto, destino):  # con lámina, sin plan B: si falla, queda el primero
+                i = int(Path(destino).stem.rsplit("_", 1)[1])
+                return _dibujar(carpeta, escenas[i], prompt, ancho, alto, destino,
+                                None if con_su_lamina(destino) else sin_lamina, i + 1)
             revisado = revision.imagenes(
-                crear_imagen, notas, lambda d: gratis_con if con_su_lamina(d) else gratis_sin,
-                a_proposito=lambda d: ("Lleva aposta a los personajes de sus láminas de referencia, con su ropa, sus "
-                                       "colores y lo que lleven escrito: eso no es un fallo.") if con_su_lamina(d) else "")
+                crear_imagen, notas, lambda d: revision.imagenes_gratis(con_referencia=con_su_lamina(d)),
+                rehacer=rehacer_mirado, a_proposito=lambda d: LAMINAS_APOSTA if con_su_lamina(d) else "")
             final = desde_prompt.montar({"escenas": escenas, "estilo_visual": datos["estilo"]}, ep,
                                         datos["formato"], datos["narrador"], aviso, crear_imagen=revisado,
                                         notas=notas, hablados=hechas, pago=pago)
@@ -728,19 +752,32 @@ def rehacer_plano(episodio: str, i: int, descripcion: str | None = None, texto: 
         lista[i]["descripcion"] = _texto(descripcion, 1000)
     if texto:
         lista[i]["texto"] = _texto(texto, 400)
-    # Primero el dibujo nuevo, aparte: sin cuota, el plano bueno (y su guion) se quedan como estaban
-    escena, nuevo = _escenas(datos, guion)[i], ep / "plano_nuevo.png"
+    # Primero el dibujo nuevo, aparte: sin cuota, el plano bueno (y su guion) se quedan como estaban. Con el número
+    # del plano en el nombre: la revisión dice cuál es
+    escena, nuevo, notas = _escenas(datos, guion)[i], ep / f"plano_nuevo_{i:02d}.png", []
+    nuevo.unlink(missing_ok=True)  # uno que sobró de otra vez: la revisión lo daría por hecho y no lo miraría
     aviso(t("Escena {n} de {total}: imagen…", n=i + 1, total=len(lista)), 0.05)
-    try:  # el mismo prompt que le pondría desde_prompt.montar
-        _dibujar(carpeta, escena, f"{escena['imagen']}, {datos['estilo']}", *video.FORMATOS[datos["formato"]], nuevo)
+    # Con la lámina, aquí no hay plan B (sin_lamina): si la edición falla, el plano se queda como estaba
+    con_lamina = bool(escena["ref"] and lamina(carpeta, escena["ref"]).is_file() and ia.puede_referencia())
+    try:  # el mismo prompt que le pondría desde_prompt.montar; tu IA lo mira, como al hacer el capítulo
+        with revision.apagada(revision.apagada_ahora() or bool(guion.get("sin_revision"))):
+            revision.imagenes(lambda p, w, h, d: _dibujar(carpeta, escena, p, w, h, d), notas,
+                              lambda d: revision.imagenes_gratis(con_referencia=con_lamina),
+                              a_proposito=LAMINAS_APOSTA if con_lamina else "")(
+                f"{escena['imagen']}, {datos['estilo']}", *video.FORMATOS[datos["formato"]], nuevo)
     except Exception as e:
+        if guardia.cerrando.is_set() and nuevo.is_file():  # cerrando la app: lo ya dibujado (quizá pagado) se queda
+            diseno.escribir_json(ep / "guion.json", guion)
+            os.replace(nuevo, _imagen(ep, i))
+            (ep / f"video_final_escena_{i:02d}.mp4").unlink(missing_ok=True)  # se anima al rehacer el capítulo
+            raise
         nuevo.unlink(missing_ok=True)
         raise RuntimeError(t("El plano {n} no se pudo dibujar ({causa}). Se quedó como estaba.", n=i + 1,
                              causa=texto_de_error(e).replace("\n", " · ")[:300])) from None
     diseno.escribir_json(ep / "guion.json", guion)
     os.replace(nuevo, _imagen(ep, i))
     (ep / f"video_final_escena_{i:02d}.mp4").unlink(missing_ok=True)
-    return crear_episodio(carpeta.name, numero=int(ep.name), aviso=aviso, dibujar=False)
+    return crear_episodio(carpeta.name, numero=int(ep.name), aviso=aviso, dibujar=False, notas_previas=notas)
 
 
 def exportar_cuadros(episodio: str, fps: int = 12) -> str:

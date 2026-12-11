@@ -4,6 +4,7 @@ OpenAI conectados) y contesta con las voces gratis de Edge. Sin ElevenLabs ni se
 import math
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -58,7 +59,7 @@ def escuchar(detener: threading.Event, nivel=lambda v: None, dispositivo=None, m
     Si no se oyó ninguna voz, devuelve audio vacío: Whisper se inventa frases con el silencio. Si no llega ningún
     sonido (micro silenciado o bloqueado en Windows: el audio llega en ceros), lo dice en vez de esperar callado.
     micro(nombre) dice con cuál escucha cuando no es el de Windows por defecto (ese estaba silenciado)."""
-    import sounddevice as sd
+    sd = portaudio()
     if dispositivo is None:  # Windows dice al momento cuál está silenciado: no hace falta esperar 8 s de ceros
         dispositivo, nombre = elegir_micro()
         if dispositivo is not None:
@@ -106,13 +107,38 @@ def micro_abierto():
 def _rehacer_lista() -> bool:
     """PortAudio lee los micrófonos una sola vez, al abrir la app: unos audífonos encendidos después no están en su
     lista. Rehacerla cierra todo lo que grabe, así que no se hace si hay algo abierto."""
-    import sounddevice as sd
+    sd = portaudio()
     with _CANDADO:
         if _EN_USO[0]:
             return False
         sd._terminate()  # ponytail: API privada de sounddevice (0.5.6); si cambia, la prueba de la voz lo dice
         sd._initialize()
         return True
+
+
+_VISTOS = [None]  # los micrófonos activos de Windows la última vez que se rehízo la lista (None: aún no se sabe)
+
+
+def portaudio():
+    """sounddevice. La primera vez, PortAudio lee su lista en ese momento: se apuntan los micrófonos que Windows tiene
+    entonces, para no rehacerla sin falta en el primer «Hablar» (mientras se rehace, lo que dices se pierde)."""
+    nuevo = "sounddevice" not in sys.modules
+    import sounddevice as sd
+    if nuevo and _VISTOS[0] is None and (lista := micros_windows()):
+        _VISTOS[0] = sorted(m[0] for m in lista)
+    return sd
+
+
+def al_dia(lista: list | None = None) -> None:
+    """Rehace la lista de PortAudio si Windows tiene otros micrófonos que cuando se rehízo, o si aún no se sabe:
+    PortAudio la lee al abrir la app y, con uno conectado o desenchufado después, sus números apuntan a otro aparato
+    (un micrófono desenchufado se grababa con el del portátil, sin aviso). Con algo grabando, se queda como está."""
+    lista = micros_windows() if lista is None else lista
+    if not lista:
+        return
+    nombres = sorted(m[0] for m in lista)
+    if nombres != _VISTOS[0] and _rehacer_lista():
+        _VISTOS[0] = nombres
 
 
 def _coincide(corto: str, nombre: str) -> bool:
@@ -122,7 +148,7 @@ def _coincide(corto: str, nombre: str) -> bool:
 
 def _indice(nombre: str, cual: int = 0) -> int | None:
     """El micrófono de PortAudio con ese nombre; cual: cuál de los que se llaman igual (dos micrófonos iguales)."""
-    import sounddevice as sd
+    sd = portaudio()
     api = sd.default.hostapi
     iguales = [i for i, d in enumerate(sd.query_devices())
                if d["max_input_channels"] > 0 and d["hostapi"] == api and _coincide(d["name"], nombre)]
@@ -153,7 +179,7 @@ def _forma(m) -> int | None:
 def _de_windows(nombre: str) -> tuple[int | None, str]:
     """El micrófono de Windows por defecto. PortAudio lee el suyo al abrir la app: si Windows cambió de micrófono
     después (unos audífonos que se conectan), se abre por su nombre; si PortAudio no lo tiene, el suyo, como antes."""
-    import sounddevice as sd
+    sd = portaudio()
     lista, i = sd.query_devices(), sd.default.device[0]
     suyo = lista[i]["name"] if isinstance(i, int) and 0 <= i < len(lista) else ""
     if _coincide(suyo, nombre):
@@ -169,6 +195,7 @@ def elegir_micro() -> tuple[int | None, str | None]:
     lista = micros_windows()
     if not lista:
         return None, None
+    al_dia(lista)
     vivos = [m for m in lista if not m[1]]
     defecto = next((m for m in vivos if "consola" in m[2]), None)
     if defecto:

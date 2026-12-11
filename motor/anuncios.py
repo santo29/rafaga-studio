@@ -156,11 +156,11 @@ def crear(foto: str, producto: str = "", detalles: str = "", publico: str = "", 
         # la pidió en ninguna (pasó con Groq: ningún anuncio enseñaba el producto), va en la del medio, la de la
         # solución; y siempre en el cierre.
         notas_k, escenas = [], v["escenas"]
-        producto_revisado = revision.imagenes(con_producto, notas_k, revision.imagenes_gratis(con_referencia=True),
-                                              rehacer=lambda p, w, h, d: ia.imagen_con_producto(p, foto_local, w, h, d,
-                                                                                                avisos=notas_k),
-                                              a_proposito=revision.A_PROPOSITO.format(que="el producto real"))
-        libre_revisado = revision.imagenes(ia.imagen, notas_k, revision.imagenes_gratis())
+        producto_revisado = revision.imagenes(
+            con_producto, notas_k, lambda _: revision.imagenes_gratis(con_referencia=True),
+            rehacer=lambda p, w, h, d: ia.imagen_con_producto(p, foto_local, w, h, d, avisos=notas_k),
+            a_proposito=revision.A_PROPOSITO.format(que="el producto real"))
+        libre_revisado = revision.imagenes(ia.imagen, notas_k, lambda _: revision.imagenes_gratis())
         fotos = {i for i, e in enumerate(escenas) if "the product" in e["imagen"].lower()}
         if not fotos and escenas:
             medio = escenas[len(escenas) // 2]

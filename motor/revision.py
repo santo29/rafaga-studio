@@ -77,10 +77,11 @@ def activa() -> bool:
 
 def imagenes_gratis(con_referencia: bool = False) -> bool:
     """Si rehacer una imagen sale gratis: la IA de imágenes elegida no cobra (Gemini y las de ia.PRECIO_IMAGEN sí) y,
-    con_referencia (la escena lleva la foto del usuario o del producto), tampoco edita con ella (esas ediciones cobran)."""
+    con_referencia (la escena lleva la foto del usuario o del producto), tampoco edita con ella (esas ediciones
+    cobran). Si la elegida quedó sin saldo, ia.imagen_con_producto ni la intenta: edita gratis Cloudflare."""
     proveedor = (claves.para("imagen") or {}).get("proveedor")
-    return proveedor != "gemini" and not ia.PRECIO_IMAGEN.get(proveedor) and not (con_referencia and
-                                                                                   ia.puede_referencia())
+    paga_editar = con_referencia and ia.puede_referencia() and not claves._vigente(proveedor, claves.BLOQUEA)
+    return proveedor != "gemini" and not ia.PRECIO_IMAGEN.get(proveedor) and not paga_editar
 
 
 def _limpio(texto, largo: int) -> str:

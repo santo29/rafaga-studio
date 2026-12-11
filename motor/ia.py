@@ -262,11 +262,12 @@ def _normalizar(datos, esquema: dict):
         return json.dumps(datos, ensure_ascii=False)
     if tipo == "array" and isinstance(datos, str) and esquema.get("items", {}).get("type") == "string":
         # Por líneas si las trae (un plan escrito en un texto: las comas son de cada frase); si no, por comas; por
-        # espacios solo si todo son #hashtags: «Instagram Reels, YouTube Shorts» no se parte en cuatro
+        # espacios solo si todo son #hashtags: «Instagram Reels, YouTube Shorts» no se parte en cuatro. Por líneas, la
+        # coma del final de cada una es la de la lista («a,\nb»), no del texto
         texto, trozos = datos.strip(), []
         for parte in texto.splitlines() if "\n" in texto else re.split(r"\s*,\s*", texto):
-            parte = parte.strip()
-            palabras = parte.split()
+            parte = parte.strip().rstrip(",;").rstrip()
+            palabras = parte.replace(",", " ").split()
             trozos += palabras if palabras and all(p.startswith("#") for p in palabras) else [parte] if parte else []
         return trozos
     if tipo == "object" and isinstance(datos, dict):
@@ -449,6 +450,7 @@ def _texto_gratis(instrucciones: str, pedido: str, esquema: dict) -> dict:
             valido = _validar(datos, esquema)  # se queda con los elementos completos, si queda alguno
             if valido is not None and not _sin_rellenar(valido):
                 actividad.anotar("texto", "gratis_sin_clave", "openai")
+                _apuntar_corte(opcion.get("finish_reason"), contenido)
                 return valido
             faltan = ", ".join(_faltan(_normalizar(datos, esquema), esquema)[:5])
             problema = (t("devolvió el ejemplo sin rellenar") if valido is not None
@@ -677,6 +679,53 @@ def si_gratis(corto: Callable[[], tuple[str, str | list]]):
         yield
     finally:
         _CORTO.reset(marca)
+
+
+_CORTE = contextvars.ContextVar("corte", default=None)
+
+
+@contextlib.contextmanager
+def vigilar_corte():
+    """Dentro, se apunta en la lista que da si una respuesta aceptada llegó cortada (por largo, o reparada): cumple el
+    esquema, pero un campo opcional del final (el plan de una saga) puede venir a medias o faltarle lo último."""
+    marca = []
+    token = _CORTE.set(marca)
+    try:
+        yield marca
+    finally:
+        _CORTE.reset(token)
+
+
+def _abierto(texto: str) -> bool:
+    """Si el JSON del texto se queda abierto al final (llaves, corchetes o un texto sin cerrar): así queda una
+    respuesta cortada por largo. Una entera con fallos por dentro (una coma que falta, claves sin comillas, un
+    comentario) se repara igual, pero no está cortada: no cuenta. Con comillas impares (una sin escapar dentro de un
+    texto, o cortada dentro de uno) decide si acaba en su llave."""
+    abiertos, en_texto, escape = 0, False, False
+    for letra in texto[max(texto.find("{"), 0):]:
+        if en_texto:
+            if escape:
+                escape = False
+            elif letra == "\\":
+                escape = True
+            elif letra == '"':
+                en_texto = False
+        elif letra == '"':
+            en_texto = True
+        elif letra in "{[":
+            abiertos += 1
+        elif letra in "}]":
+            abiertos -= 1
+    if en_texto:
+        return not texto.strip().removesuffix("```").rstrip().endswith("}")
+    return abiertos > 0
+
+
+def _apuntar_corte(motivo: str | None, contenido: str) -> None:
+    if (marca := _CORTE.get()) is not None and (motivo == "length" or _abierto(contenido)):
+        marca.append("length" if motivo == "length" else "abierta")
+
+
 PLAZO_CLAUDE = 120  # s sin recibir nada de Claude (en streaming llega algo cada pocos segundos): la conexión se cayó
 PLAZO_LARGO = 600  # s para la respuesta entera de un guion (las compatibles con OpenAI van sin streaming)
 
@@ -811,6 +860,7 @@ def _texto_con(c: dict, instrucciones: str, pedido: str, esquema: dict, rapido: 
                          None if valido is not None else t("respondió incompleto"))
         if valido is not None:
             claves.recordar(c["proveedor"], 200)
+            _apuntar_corte(getattr(r.choices[0], "finish_reason", None), contenido)
             return _limpio(valido)
         sin_razonar = {}  # sin pensar pudo dejarlo a medias: la otra vez, con toda su calidad
     raise RuntimeError(t("La IA de texto ({proveedor}) respondió incompleto dos veces. Inténtalo de nuevo o "

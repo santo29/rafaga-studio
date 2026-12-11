@@ -59,24 +59,26 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
     dispositivo_entrada: el micrófono elegido, (nombre, cuál de los que se llaman igual) o su nombre, o None para el
     que funciona (el de Windows por defecto, o otro si ese está silenciado: con el del portátil silenciado se grababa
     silencio)."""
-    import sounddevice as sd
-
     from . import voz
-    if dispositivo_entrada is None:
-        try:
-            dispositivo_entrada, _ = voz.elegir_micro()
-        except voz.MicroSilenciado:  # el texto del chat de voz habla de «Hablar»: aquí el botón es «Grabar»
-            raise voz.MicroSilenciado(t(
-                "Tu micrófono está silenciado o bloqueado en Windows y no hay otro que funcione. Actívalo (tecla del "
-                "micrófono del portátil, o Configuración › Sonido › Entrada y Privacidad › Micrófono) y pulsa «Grabar» "
-                "otra vez.")) from None
-        elegido = None
-    else:
-        elegido = dispositivo_entrada  # (nombre, cuál de los que se llaman igual), o solo el nombre
-        nombre, cual = elegido if isinstance(elegido, (tuple, list)) else (elegido, 0)
-        dispositivo_entrada = voz.indice_micro(nombre, cual)
-        if dispositivo_entrada is None:
+    sd = voz.portaudio()
+    elegido = dispositivo_entrada  # (nombre, cuál de los que se llaman igual), solo el nombre, o None: el que funcione
+    nombre, cual = elegido if isinstance(elegido, (tuple, list)) else (elegido, 0)
+
+    def elegir():
+        if elegido is None:
+            try:
+                return voz.elegir_micro()[0]
+            except voz.MicroSilenciado:  # el texto del chat de voz habla de «Hablar»: aquí el botón es «Grabar»
+                raise voz.MicroSilenciado(t(
+                    "Tu micrófono está silenciado o bloqueado en Windows y no hay otro que funcione. Actívalo (tecla "
+                    "del micrófono del portátil, o Configuración › Sonido › Entrada y Privacidad › Micrófono) y pulsa "
+                    "«Grabar» otra vez.")) from None
+        voz.al_dia()  # con la lista vieja, uno desenchufado se abría por su número viejo: era otro aparato
+        indice = voz.indice_micro(nombre, cual)
+        if indice is None:
             raise RuntimeError(t("El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.", micro=nombre))
+        return indice
+    dispositivo_entrada = elegir()
     beat = leer(pista).T  # (muestras, canales)
     grabado, pos = [], [0]
     total = len(beat)
@@ -90,6 +92,7 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
         if pos[0] >= total or detener.is_set():
             raise sd.CallbackStop
 
+    fallo = None
     for intento in range(2):
         with voz.micro_abierto():
             try:
@@ -98,6 +101,7 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
             except (sd.PortAudioError, ValueError) as error:
                 fallo = error
             else:
+                fallo = None
                 with flujo:
                     retraso = flujo.latency[0] + flujo.latency[1]
                     while flujo.active:
@@ -105,14 +109,19 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
                               min(pos[0] / total, 1))
                         time.sleep(0.2)
                 break
-        # PortAudio lee la lista al abrir la app: uno desenchufado después sigue en ella, con su número viejo
-        if elegido is None or intento or not voz._rehacer_lista():
-            raise RuntimeError(t("No encuentro un micrófono que funcione: conéctalo o actívalo en Windows ({error}).",
-                                 error=fallo)) from fallo
-        dispositivo_entrada = voz.indice_micro(nombre, cual)
-        if dispositivo_entrada is None:
-            raise RuntimeError(t("El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.",
-                                 micro=nombre)) from fallo
+        # PortAudio lee sus listas al abrir la app: con algo conectado o desenchufado después, sus números apuntan a
+        # otro aparato. Se rehacen y se elige otra vez, una sola
+        if intento or not voz._rehacer_lista():
+            break
+        dispositivo_entrada = elegir()
+    if fallo is not None:
+        try:
+            sd.query_devices(kind="output")  # sin salida, falla ella y no el micrófono: la pista no tiene dónde sonar
+        except (sd.PortAudioError, ValueError):
+            raise RuntimeError(t("No hay dónde sonar la pista: conecta o activa unos audífonos o altavoces en "
+                                 "Windows.")) from fallo
+        raise RuntimeError(t("No encuentro un micrófono que funcione: conéctalo o actívalo en Windows ({error}).",
+                             error=fallo)) from fallo
     voz = np.concatenate(grabado) if grabado else np.zeros(1, np.float32)
     voz = voz[int(retraso * SR):]  # lo grabado llega tarde por la latencia de entrada + salida
     return escribir(destino, np.stack([voz, voz]))

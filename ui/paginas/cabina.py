@@ -88,7 +88,8 @@ class PaginaCabina(PaginaTrabajo):
 
     def _cargar_micros(self):
         try:
-            import sounddevice as sd
+            from motor import voz
+            sd = voz.portaudio()  # la primera vez lee los micrófonos: se apunta cuáles, para no rehacerlo luego
             entradas = [d["name"] for d in sd.query_devices()
                         if d["max_input_channels"] > 0 and d["hostapi"] == sd.default.hostapi]
         except Exception:  # sin tarjeta de sonido o sin permisos de micrófono

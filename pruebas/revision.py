@@ -135,6 +135,18 @@ veredictos[:] = [{"bien": False, "problema": "vacía", "arreglo": "full scene"},
 revision.imagenes(con_fondo, notas, True)("a can", 64, 64, d)
 assert "se rehízo gratis" in notas[0] and not list(d.parent.glob(".revision*")), list(d.parent.iterdir())
 
+# Rehacer con la foto de referencia cobra (la edición)... salvo si tu IA de imágenes quedó sin saldo: entonces ni se
+# intenta y edita gratis Cloudflare
+para_antes, vigente_antes, referencia_antes = revision.claves.para, revision.claves._vigente, ia.puede_referencia
+revision.claves.para, ia.puede_referencia = lambda uso: {"proveedor": "pollinations"}, lambda: True
+try:
+    revision.claves._vigente = lambda proveedor, cuales=None, *a: None
+    assert revision.imagenes_gratis() and not revision.imagenes_gratis(con_referencia=True)
+    revision.claves._vigente = lambda proveedor, cuales=None, *a: {"estado": "sin_saldo"}
+    assert revision.imagenes_gratis(con_referencia=True)
+finally:
+    revision.claves.para, revision.claves._vigente, ia.puede_referencia = para_antes, vigente_antes, referencia_antes
+
 # El servicio no la rehace: se queda la primera, entera
 intentos = []
 

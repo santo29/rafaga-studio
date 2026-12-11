@@ -622,7 +622,7 @@ def crear(pedido: str, tipo: str = "post", usar_marca: bool = True,
     carpeta = diseno.nueva_carpeta(d["nombre"])
     fotos = ([d["fondo"]] if d["fondo"]["tipo"] == "imagen" else []) + [c for c in d["capas"] if c["tipo"] == "imagen"]
     # tu IA mira cada foto antes de ponerla: con letras raras o sin lo pedido, se rehace (si es gratis)
-    dibujar = revision.imagenes(ia.imagen, avisos, revision.imagenes_gratis(),
+    dibujar = revision.imagenes(ia.imagen, avisos, lambda _: revision.imagenes_gratis(),
                                 que=lambda _: t("la foto {n} del diseño", n=n))
     for n, foto in enumerate(fotos, 1):
         paso = 0.2 + 0.65 * (n - 1) / len(fotos)

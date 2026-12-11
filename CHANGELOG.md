@@ -6,34 +6,34 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 ### Added
 
-- Ráfaga reviews its own work before delivering it, with your text AI if it can see images (Claude, ChatGPT
-  or Gemini) and only with that one. It looks at each scene image before animating it (videos, ads, mini
-  series and music videos) and at each photo of a design. If one is clearly wrong (not what was asked, stray
-  letters, watermarks, deformed people, empty) and redrawing it is free, it is redrawn once with the fix and
-  checked again; the first image is kept until the new one exists, and if the redraw fails it stays. If your
-  image AI charges, nothing more is spent and the job's notes say which one. When an image carries your
-  product, your photo or your characters on purpose, the review is told that they are there on purpose, so that
-  their logo and letters are not taken for a fault. It also looks at a few frames of the finished video (an ad, with its closing card) and at
-  the finished design, and what it sees goes to the notes (they are not redone on their own). Each look is one
-  more request to that AI, so jobs take somewhat longer.
-  If that AI is out of credit or not answering, the job goes on unreviewed and its notes say so; the review
-  never falls back to another AI. It costs a few cents of that AI per job and can be turned off in
-  "AI keys" ("Review what I make with your AI before delivering it"). Jobs whose script or design comes from
-  an agent connected by MCP are not reviewed: that agent was promised the app's text AI is not used. A mini
-  series chapter written by an agent stays unreviewed when it is redone later.
+- Ráfaga reviews its own work before delivering it, with your text AI if it can see images (Claude, ChatGPT or
+  Gemini) and only with that one. It looks at each scene image before animating it (videos, ads, mini series
+  and music videos) and at each photo of a design. If one is clearly wrong (not what was asked, stray letters,
+  watermarks, deformed people, empty) and redrawing it is free, it is redrawn once with the fix and checked
+  again; the first image is kept until the new one exists, and if the redraw fails it stays. If your image AI
+  charges, nothing more is spent and the job's notes say which one. When an image carries your product, your
+  photo or your characters on purpose, the review is told that they are there on purpose, so that their logo
+  and letters are not taken for a fault. It also looks at a few frames of the finished video (an ad, with its
+  closing card) and at the finished design, and what it sees goes to the notes (they are not redone on their
+  own). Redoing a single shot of a mini series chapter is reviewed too. Each look is one more request to that
+  AI, so jobs take somewhat longer. If that AI is out of credit or not answering, the job goes on unreviewed
+  and its notes say so; the review never falls back to another AI. It costs a few cents of that AI per job and
+  can be turned off in "AI keys" ("Review what I make with your AI before delivering it"). Jobs whose script
+  or design comes from an agent connected by MCP are not reviewed: that agent was promised the app's text AI
+  is not used. A mini series chapter written by an agent stays unreviewed when it is redone later.
 - Mini series plan their saga. When the app writes the series bible, it also writes the plan of the first 6 to
-  10 chapters (what happens in each and its twist). Every chapter the app writes knows which one of the plan it
-  is, without getting ahead of the next ones or repeating what was already solved, and starts right where the
-  previous one ended: it receives that chapter's last shots (who says what and what is seen), not only its
+  10 chapters (what happens in each and its twist). Every chapter the app writes knows which one of the plan
+  it is, without getting ahead of the next ones or repeating what was already solved, and starts right where
+  the previous one ended: it receives that chapter's last shots (who says what and what is seen), not only its
   summary. What you ask for a chapter comes before the plan. After the plan, the next chapter starts the next
   saga and the following ones continue it. With the free AI without a key, the request is shortened (fewer
-  past chapters and only the nearby part of the plan) so that it fits. The plan is optional: if the AI does not
-  write it, or its answer comes back cut short (fewer than 6 chapters or the last one unfinished: the free AI cuts
-  long answers; the notes say so), or the series was created before this version, chapters follow the story as
-  before. An agent
-  connected by MCP can send its own saga in the bible ("saga", optional, up to 12 chapters of 400 characters;
-  anything beyond is not used, and the notes say so). When the agent writes a chapter's script itself, following
-  the plan is up to the agent.
+  past chapters and only the nearby part of the plan) so that it fits. The plan is optional: if the AI does
+  not write it, or its answer comes back cut off (the service says so, the last chapter is unfinished, or the
+  saga comes as a single text instead of one chapter per element; the free AI cuts long answers), or the
+  series was created before this version, chapters follow the story as before; a plan that is not used is
+  mentioned in the notes. An agent connected by MCP can send its own saga in the bible ("saga", optional, one
+  chapter per element, from 2 to 12 chapters of 400 characters; anything beyond is not used, and the notes say
+  so). When the agent writes a chapter's script itself, following the plan is up to the agent.
 - The text of AI designs gets the same spelling pass as videos (free with Groq), without changing its words.
 
 ### Fixed
@@ -51,8 +51,10 @@ All notable changes to Ráfaga Studio are documented in this file.
 - The Recording booth's "Default microphone" follows the same rule, so it no longer records silence from a
   muted laptop microphone. A microphone picked in its list is kept by name (and, if two have the same name, by
   its place among them while both stay connected); if it is no longer connected, even if it was unplugged with
-  the app open, the booth says so instead of recording from another one or showing an audio system error. If
-  everything is muted, the booth's message names its own button ("Record").
+  the app open, the booth says so instead of recording from another one or showing an audio system error
+  (unless the voice chat is listening at that very moment). If what fails is the audio output (there is
+  nowhere to play the track), it says that instead of blaming the microphone. If everything is muted, the
+  booth's message names its own button ("Record").
 - Mini series chapters from the 100th on are listed in order: chapter 100 was listed between 10 and 11, and
   from chapter 101 on the summary of "what happened before" left it out.
 - The tests no longer read `datos/claves.json` or `datos/ajustes.json` when the app was used from the source

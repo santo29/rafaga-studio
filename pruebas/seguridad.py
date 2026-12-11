@@ -449,7 +449,7 @@ assert f"«{publicada}»" in director.costo("programar_publicacion", {"descripci
 oculta = director.costo("recordar_preferencia", {"departamento": "general",
                                                  "preferencia": "títulos cortos" + " " * 290 + "\n\tsiempre animado"})
 assert "títulos cortos siempre animado" in oculta, oculta
-assert director.FOTOS["crear_episodio"]({"numero": 1}) == serie.MAX_PLANOS  # rehacer dibuja todo lo que falte
+assert director.FOTOS["crear_episodio"]({"numero": 1}) == serie.MAX_PLANOS  # rehacer sin serie: el tope
 assert director.FOTOS["crear_episodio"]({"planos": 3}) == 3
 
 # 22. El Director: un texto de terceros dentro de un resultado (un título que nombra una ruta de tu PC) no convierte

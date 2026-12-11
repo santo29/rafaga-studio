@@ -744,6 +744,82 @@ assert "disco lleno" in error and not (ep / serie.POR_MONTAR).exists()
 falla(serie.rehacer_plano, str(ep), 4)
 falla(serie.rehacer_plano, str(tmp), 0)  # solo carpetas de capítulos
 falla(serie.rehacer_plano, r"\\atacante.example\s\ep", 0)
+# Cerrando la app con el dibujo ya guardado: su escena no se monta con la imagen de otro plano (al rehacer, por ser
+# más nueva que su dibujo, se daría por montada con el suyo y saldría «listo» con el plano equivocado)
+(ep / "video_final_imagen_02.png").unlink()
+(ep / "video_final_escena_02.mp4").unlink()
+# el dibujo en este hilo, no adelantado en otro (que podría cerrar antes y cortar por otro sitio)
+ia.imagen, gratis_real, desde_prompt._imagenes_gratis = y_cerrar, desde_prompt._imagenes_gratis, lambda: False
+try:
+    falla(serie.crear_episodio, "Gato pirata", numero=1, error=Exception)
+finally:
+    guardia.cerrando.clear()
+    ia.imagen, desde_prompt._imagenes_gratis = dibujar, gratis_real
+assert (ep / "video_final_imagen_02.png").is_file() and not (ep / "video_final_escena_02.mp4").exists()
+assert la_serie("Gato pirata")["episodios"][0]["por_montar"]
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo"
+# Igual si se cierra mientras se pide el clip: la escena no se monta quieta (al rehacer pasaría por animada, y ese
+# plano no se volvería a animar nunca)
+(ep / "video_final_escena_02.mp4").unlink()
+
+
+def clip_y_cerrar(*a, **k):
+    guardia.cerrando.set()
+    raise RuntimeError("Cancelado")
+
+
+animar_antes, ia.video_desde_imagen = ia.video_desde_imagen, clip_y_cerrar
+try:
+    falla(serie.crear_episodio, "Gato pirata", numero=1, error=Exception)
+finally:
+    guardia.cerrando.clear()
+    ia.video_desde_imagen = animar_antes
+assert not (ep / "video_final_escena_02.mp4").exists() and la_serie("Gato pirata")["episodios"][0]["por_montar"]
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo"
+# Todas las escenas al día y falla al unir el video: solo la marca dice que aún no está montado
+unir_real = video.unir
+video.unir = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disco lleno"))
+try:
+    falla(serie.crear_episodio, "Gato pirata", numero=1, error=Exception)
+finally:
+    video.unir = unir_real
+assert all(serie._montada(ep, i, True) for i in range(len(serie.guion_grafico(str(ep)))))
+capitulo = la_serie("Gato pirata")["episodios"][0]
+assert capitulo["estado"] == "incompleto" and capitulo["por_montar"] and (ep / serie.POR_MONTAR).is_file()
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo"
+# Otros alfabetos: «犬の話 2» no abre «猫の海賊 2» (al compararlos se quedaban en «2»), aunque esa sea más vieja; «»
+# no abre ninguna (y dice cuáles hay), y dos escritas casi igual no se adivinan
+carpeta_gato, datos_gato = serie._abrir("Gato pirata")
+otras = {"a-neko": "猫の海賊 2", "b-inu": "犬の話 2", "c-kot": "Кот-пират", "d-pyos": "Пёс-детектив",
+         "e-uno": "Duelo", "f-dos": "duelo"}
+for carpeta_otra, titulo in otras.items():
+    (carpeta_gato.parent / carpeta_otra).mkdir()
+    (carpeta_gato.parent / carpeta_otra / "serie.json").write_text(json.dumps({**datos_gato, "titulo": titulo}),
+                                                                    encoding="utf-8")
+try:
+    for carpeta_otra, titulo in otras.items():
+        assert serie._abrir(titulo)[0].name == carpeta_otra, titulo
+    assert serie._abrir("猫の海賊")[0].name == "a-neko" and serie._abrir("кот-пират")[0].name == "c-kot"
+    assert "Hay:" in falla(serie._abrir, "") and "Hay:" in falla(serie._abrir, "犬の物語")
+    assert "e-uno; f-dos" in falla(serie._abrir, "DUELO")  # «Duelo» o «duelo»: no se adivina, se dice cómo elegir
+    assert serie._abrir("кот пират")[0].name == "c-kot" and serie._abrir("«犬の話 2»")[0].name == "b-inu"
+finally:
+    for carpeta_otra in otras:
+        shutil.rmtree(carpeta_gato.parent / carpeta_otra)
+# Personajes de otros alfabetos: cada uno con su aspecto y su voz (antes, todos con los del último)
+kenji, yuki = ({**datos_gato["personajes"][0], "id": "kenji", "nombre": "ケンジ", "voz": "voz-kenji"},
+               {**datos_gato["personajes"][0], "id": "yuki", "nombre": "ユキ", "voz": "voz-yuki"})
+escena_ja = serie._escenas({**datos_gato, "personajes": [kenji, yuki]}, {"planos": [
+    {"descripcion": "x", "personajes": ["ケンジ"], "habla": "ユキ", "texto": "こんにちは"},
+    {"descripcion": "y", "personajes": [], "habla": "", "texto": "…"}]})
+assert escena_ja[0]["voz"] == "voz-yuki" and escena_ja[0]["ref"]["id"] == "kenji"
+assert escena_ja[1]["voz"] == datos_gato["narrador"]
+# Un emoji delante se puede omitir, y un nombre que solo es signos se encuentra a sí mismo
+lola, misterio = ({**kenji, "id": "lola", "nombre": "👑 Reina Lola", "voz": "voz-lola"},
+                  {**kenji, "id": "nadie", "nombre": "???", "voz": "voz-misterio"})
+escena_lola = serie._escenas({**datos_gato, "personajes": [lola, misterio]}, {"planos": [
+    {"descripcion": "z", "personajes": ["reina lola"], "habla": "???", "texto": "…"}]})
+assert escena_lola[0]["ref"]["id"] == "lola" and escena_lola[0]["voz"] == "voz-misterio"
 
 # ---------- La página: guion gráfico de 4 planos y «Rehacer plano» con su número ----------
 serie.crear_episodio("Gato pirata", planos=4)

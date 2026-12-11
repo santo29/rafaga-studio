@@ -1847,5 +1847,6 @@
  "No hay dónde sonar la pista: conecta o activa unos audífonos o altavoces en Windows.": "Il n'y a nulle part où jouer la piste : branche ou active un casque ou des haut-parleurs dans Windows.",
  "El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la historia.": "Le plan de la saga est arrivé cassé (la réponse a été coupée, ou il est venu en un seul texte et non avec un chapitre par élément) : la série a été enregistrée sans plan et chaque chapitre suit l'histoire.",
  "El plano {n} ya está dibujado, pero el capítulo no se pudo montar ({causa}). Pulsa «Dibujar lo que falta» para terminarlo sin volver a dibujar ese plano.": "Le plan {n} est déjà dessiné, mais le chapitre n'a pas pu être monté ({causa}). Appuie sur « Dessiner ce qui manque » pour le terminer sans redessiner ce plan.",
- "Falta montar el video": "Vidéo pas encore montée"
+ "Falta montar el video": "Vidéo pas encore montée",
+ "Hay más de una serie «{serie}». Elige una por su nombre: {nombres}.": "Il y a plus d'une série « {serie} ». Choisis-en une par son nom : {nombres}."
 }

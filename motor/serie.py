@@ -183,30 +183,44 @@ def _limpia(datos) -> dict:
 
 
 def _llano(texto) -> str:
-    """Para comparar nombres como los escribe la gente o la IA: sin tildes, sin mayúsculas y sin espacios de más."""
-    return " ".join(unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode().lower().split())
+    """Para comparar nombres como los escribe la gente o la IA: sin tildes, sin mayúsculas y sin espacios de más. Las
+    letras de otros alfabetos se quedan: antes se borraban, y «猫の海賊 2» y «犬の話 2» (o «ケンジ» y «ユキ») eran iguales.
+    Los signos y emojis cuentan como espacios, como antes: «¡Al abordaje!» es «al abordaje», «👑 Reina Lola» es «reina
+    lola» y «Кот-пират» es «кот пират». Un nombre que solo es signos («???») se compara tal cual."""
+    letras = ("" if "\u0300" <= c <= "\u036f" else " " if unicodedata.category(c)[0] in "PS" else c
+              for c in unicodedata.normalize("NFKD", str(texto)))
+    llano = " ".join(unicodedata.normalize("NFC", "".join(letras)).casefold().split())
+    return llano or " ".join(str(texto).casefold().split())
 
 
 def _abrir(serie: str) -> tuple[Path, dict]:
-    """(carpeta, datos) de una serie por el nombre de su carpeta o por su título. Si no hay uno igual, la única cuyo
-    título contiene lo buscado («gato pirata» → «El gato pirata»); si no, el error dice cuáles hay."""
+    """(carpeta, datos) de una serie por el nombre de su carpeta o por su título, tal cual o, si no hay una así, la
+    única escrita igual sin tildes ni mayúsculas; si no, la única cuyo título contiene lo buscado («gato pirata» → «El
+    gato pirata»). Nunca una dudosa entre dos: el error dice cuáles hay."""
     buscada = str(serie or "").strip()
-    parecidas, titulos = [], []
+    llana, series = _llano(buscada), []
     for archivo in sorted(CARPETA.glob("*/serie.json")):
         try:
-            datos = _limpia(json.loads(archivo.read_text(encoding="utf-8")))
+            series.append((archivo.parent, _limpia(json.loads(archivo.read_text(encoding="utf-8")))))
         except (OSError, ValueError, TypeError, AttributeError):  # un archivo tocado a mano
             continue
-        if buscada in (archivo.parent.name, datos["titulo"]) or _llano(buscada) == _llano(datos["titulo"]):
-            return archivo.parent, datos
-        titulos.append(datos["titulo"])
+    if buscada:  # sin nombre, ninguna
+        iguales = [s for s in series if buscada in (s[0].name, s[1]["titulo"])]
+        llanas = [s for s in series if llana and llana == _llano(s[1]["titulo"])]
+        for mismas in (iguales, llanas):
+            if len(mismas) == 1:
+                return mismas[0]
+            if mismas:  # dos con el mismo título: antes se abría la más vieja; se dice cómo elegir
+                raise ValueError(t("Hay más de una serie «{serie}». Elige una por su nombre: {nombres}.",
+                                   serie=buscada[:80], nombres="; ".join(s[0].name for s in mismas[:10])))
         # palabras enteras: «rata» no abre «El gato pirata»
-        if _llano(buscada) and re.search(rf"(?<!\w){re.escape(_llano(buscada))}(?!\w)", _llano(datos["titulo"])):
-            parecidas.append((archivo.parent, datos))
-    if len(parecidas) == 1:
-        return parecidas[0]
+        parecidas = [s for s in series
+                     if llana and re.search(rf"(?<!\w){re.escape(llana)}(?!\w)", _llano(s[1]["titulo"]))]
+        if len(parecidas) == 1:
+            return parecidas[0]
     raise ValueError(t("No encuentro la serie «{serie}». Créala primero o elige una de la lista.", serie=buscada[:80])
-                     + (" " + t("Hay: {series}.", series="; ".join(f"«{x}»" for x in titulos[:10])) if titulos else ""))
+                     + (" " + t("Hay: {series}.", series="; ".join(f"«{s[1]['titulo']}»" for s in series[:10]))
+                        if series else ""))
 
 
 def lamina(carpeta: Path, personaje: dict) -> Path:
@@ -579,13 +593,18 @@ def cambiar_lamina(serie: str, personaje: str, archivo: str) -> str:
 
 def _escenas(datos: dict, guion: dict) -> list[dict]:
     """Cada plano como escena de desde_prompt.montar: su voz y su dibujo, con la apariencia fija de quien sale."""
-    nombres = {_llano(p["nombre"]): p for p in datos["personajes"]}
+    personajes = datos["personajes"]
+    llanos = [_llano(p["nombre"]) for p in personajes]
+    nombres = {n: p for n, p in zip(llanos, personajes) if llanos.count(n) == 1}  # «Gato 🐱» y «Gato 🐶»: por su nombre
 
     def quien(nombre):
         """El personaje aunque la IA escriba su nombre con otra tilde o mayúscula, o solo el primero («Rafa» de «Rafa
         el Pirata»): si no, perdía su aspecto fijo y su voz (hablaba el narrador). Nunca uno dudoso entre dos."""
+        exacto = [p for p in personajes if p["nombre"] == str(nombre).strip()]
+        if exacto:
+            return exacto[0]
         buscado = _llano(nombre)
-        if buscado in nombres:
+        if buscado and buscado in nombres:
             return nombres[buscado]
         empiezan = [p for n, p in nombres.items() if buscado and (n.startswith(buscado + " ") or buscado.startswith(n + " "))]
         return empiezan[0] if len(empiezan) == 1 else None

@@ -43,6 +43,10 @@ All notable changes to Ráfaga Studio are documented in this file.
   app is closed meanwhile, the chapter shows "Video not put together yet" and "Draw what's missing" finishes it
   without drawing again what is already drawn; a scene left half written is made again. It showed as ready with
   the old video, and only another redo (one more image) fixed it.
+- Mini series: names were compared by their Latin letters only, so series and characters named in Japanese,
+  Cyrillic or emojis were mixed up: asking for one series could open another (even with no name at all), and
+  every such character took the look and voice of the last one. Now each one is itself and an exact title
+  wins. When two series share a title, the error names their folders to pick one (before, the oldest opened).
 - Mini series: "Draw what's missing" asks for the price of what is left in that chapter: the drawings it lacks
   and the paid clips of the shots that are not finished. It quoted 40 images every time, even with nothing left
   to draw. "Redo shot" also counts the clips and voices of shots an earlier redo left unfinished.

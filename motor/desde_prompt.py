@@ -915,6 +915,8 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                         k_gasto = len(notas)
                         notas.append("")
                     notas[k_gasto] = ia.nota_pago(pago, mios)
+            if not clip:
+                guardia.sin_cerrar()  # cerrando: sin escena quieta en vez del clip (al rehacer pasaría por animada)
         quietas += not clip
         escena = carpeta / f"{nombre}_escena_{i:02d}.mp4"
         try:
@@ -973,6 +975,7 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                 nueva = img != respaldo
                 de_donde = t("la imagen anterior") if nueva else t("la foto de respaldo")
             except Exception as error:
+                guardia.sin_cerrar()  # cerrando: ni una escena con la imagen de otro (al rehacer pasaría por la suya)
                 if ultima is None:  # ni una imagen todavía: fondo de color para que el video salga igual
                     ultima, de_donde = video.fondo(formato, carpeta / f"{nombre}_fondo.png", i), t("un fondo de color")
                 causa = texto_de_error(error).replace(t("Ninguna opción pudo hacerlo.") + "\n", "").replace("\n", " · ")

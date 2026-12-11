@@ -398,7 +398,7 @@ precio_clip = ia.precio_video("kling")
 assert f"US${10 * precio_clip:.2f}" in director.costo("crear_video", {"prompt": "x", "segundos": 45})  # 10 escenas
 assert f"US${precio_clip:.2f}" in director.costo("crear_video", {"imagen": "a.png", "solo_animar": True})
 assert f"US${15 * precio_clip:.2f}" in director.costo("crear_episodio", {"planos": 40})  # tope por trabajo
-assert f"US${15 * precio_clip:.2f}" in director.costo("crear_episodio", {"planos": 3, "numero": 2})  # rehacer
+assert f"US${15 * precio_clip:.2f}" in director.costo("crear_episodio", {"planos": 3, "numero": 2})  # sin serie
 assert f"US${15 * precio_clip:.2f}" in director.costo("crear_anuncios", {"variantes": 6, "segundos": 90})
 assert director.costo("crear_serie", {}) is None and director.costo("crear_cancion", {"idea": "x"}) is None
 animado = director.costo("crear_video", {"prompt": "x", "segundos": 16, "animado": True})

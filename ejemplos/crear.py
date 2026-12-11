@@ -53,7 +53,8 @@ for e in json.loads((CARPETA / "ejemplos.json").read_text(encoding="utf-8")):
     # Las imágenes que ya salieron se guardan: si la cuota gratis se acaba a mitad, la próxima vez sigue donde iba
     final = desde_prompt.montar(e["guion"], trabajo, e["formato"], e["voz"], lambda texto, f: print(f"{f:4.0%} {texto}"),
                                 crear_imagen=lambda p, w, h, destino: destino if destino.is_file() else
-                                ia.imagen(p, w, h, destino), notas=notas, hablados=hablados)
+                                ia.imagen(p, w, h, destino), notas=notas, hablados=hablados,
+                                revisar=False)  # las muestras las mira quien las publica: cada aviso las dejaba fuera
     if e.get("cierre"):
         final = video.cierre(final, e["cierre"], e["formato"], trabajo / "con_cierre.mp4")
     if notas:  # un ejemplo con imágenes repetidas no sirve de muestra: se vuelve a intentar otro día

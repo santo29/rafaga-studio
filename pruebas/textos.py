@@ -56,6 +56,9 @@ assert set(director.herramientas.NOMBRES) == set(director.herramientas.TODAS)
 assert director.herramientas.nombre("crear_video") == "crear un video"
 # Una lista donde va un texto: un punto por línea, no JSON; y las redes escritas como texto no se parten
 nicho = {"type": "object", "properties": {"viral": {"type": "string"}, "redes": {"type": "array", "items": {"type": "string"}}}}
+# Un texto con varias líneas donde va una lista: una por línea (las comas son de cada frase, p. ej. un plan de saga)
+assert ia._normalizar("Llegan, se pelean.\n\n Huyen. ", {"type": "array", "items": {"type": "string"}}) == [
+    "Llegan, se pelean.", "Huyen."]
 assert ia._normalizar({"viral": ["Mucho público", "Poca competencia"], "redes": "Instagram Reels, YouTube Shorts"},
                       nicho) == {"viral": "• Mucho público\n• Poca competencia", "redes": ["Instagram Reels", "YouTube Shorts"]}
 assert ia._normalizar("#a #b", nicho["properties"]["redes"]) == ["#a", "#b"]

@@ -4,17 +4,62 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Ráfaga reviews its own work before delivering it, with your text AI if it can see images (Claude, ChatGPT
+  or Gemini) and only with that one. It looks at each scene image before animating it (videos, ads, mini
+  series and music videos) and at each photo of a design. If one is clearly wrong (not what was asked, stray
+  letters, watermarks, deformed people, empty) and redrawing it is free, it is redrawn once with the fix and
+  checked again; the first image is kept until the new one exists, and if the redraw fails it stays. If your
+  image AI charges, nothing more is spent and the job's notes say which one. When an image carries your
+  product, your photo or your characters on purpose, the review is told that they are there on purpose, so that
+  their logo and letters are not taken for a fault. It also looks at a few frames of the finished video (an ad, with its closing card) and at
+  the finished design, and what it sees goes to the notes (they are not redone on their own). Each look is one
+  more request to that AI, so jobs take somewhat longer.
+  If that AI is out of credit or not answering, the job goes on unreviewed and its notes say so; the review
+  never falls back to another AI. It costs a few cents of that AI per job and can be turned off in
+  "AI keys" ("Review what I make with your AI before delivering it"). Jobs whose script or design comes from
+  an agent connected by MCP are not reviewed: that agent was promised the app's text AI is not used. A mini
+  series chapter written by an agent stays unreviewed when it is redone later.
+- Mini series plan their saga. When the app writes the series bible, it also writes the plan of the first 6 to
+  10 chapters (what happens in each and its twist). Every chapter the app writes knows which one of the plan it
+  is, without getting ahead of the next ones or repeating what was already solved, and starts right where the
+  previous one ended: it receives that chapter's last shots (who says what and what is seen), not only its
+  summary. What you ask for a chapter comes before the plan. After the plan, the next chapter starts the next
+  saga and the following ones continue it. With the free AI without a key, the request is shortened (fewer
+  past chapters and only the nearby part of the plan) so that it fits. The plan is optional: if the AI does not
+  write it, or its answer comes back cut short (fewer than 6 chapters or the last one unfinished: the free AI cuts
+  long answers; the notes say so), or the series was created before this version, chapters follow the story as
+  before. An agent
+  connected by MCP can send its own saga in the bible ("saga", optional, up to 12 chapters of 400 characters;
+  anything beyond is not used, and the notes say so). When the agent writes a chapter's script itself, following
+  the plan is up to the agent.
+- The text of AI designs gets the same spelling pass as videos (free with Groq), without changing its words.
+
 ### Fixed
 
 - The Director's voice chat said the microphone was muted while video editing recorded fine. It always used
-  the Windows default microphone, and on a PC where that one (the laptop's) is muted while a headset is on, it
-  never tried the headset. Now it uses the default microphone as before, and only if Windows has it muted it
-  listens with another one that is not muted (first the one Windows uses for calls), and says which one next
-  to "I'm listening". If every microphone is muted it still says so right away. A headset turned on after
-  the app opened is found too, unless something is recording at that moment.
+  the microphone that was the Windows default when the app opened, and on a PC where that one (the laptop's)
+  is muted while a headset is on, it never tried the headset. Now it uses the current Windows default
+  microphone, and only if Windows has it muted it listens with another one that is not muted: first the one
+  Windows uses for calls, then real microphones, and last an audio interface that Windows calls a line input.
+  It skips the inputs it recognizes, by their name, as recording the PC's own sound (Stereo Mix, virtual
+  cables like VB-Audio or Voicemeeter) and anything Windows lists as speakers or headphones: they would send
+  to the chat whatever is playing on the PC. When it does not use the usual one it says which one next to "I'm
+  listening", and if every microphone is muted it says so right away. A headset turned on or made the default
+  after the app opened is found too, unless something is recording at that moment.
 - The Recording booth's "Default microphone" follows the same rule, so it no longer records silence from a
-  muted laptop microphone. A microphone picked in its list is kept by name, and if it is no longer connected
-  the booth says so instead of recording from another one.
+  muted laptop microphone. A microphone picked in its list is kept by name (and, if two have the same name, by
+  its place among them while both stay connected); if it is no longer connected, even if it was unplugged with
+  the app open, the booth says so instead of recording from another one or showing an audio system error. If
+  everything is muted, the booth's message names its own button ("Record").
+- Mini series chapters from the 100th on are listed in order: chapter 100 was listed between 10 and 11, and
+  from chapter 101 on the summary of "what happened before" left it out.
+- The tests no longer read `datos/claves.json` or `datos/ajustes.json` when the app was used from the source
+  folder: 11 test files did, so their result could depend on the owner's keys and settings (internet was
+  already blocked in the tests, so no key was sent anywhere).
+  `pruebas/real.py`, the one test meant to use real services, works again: since the tests went offline it
+  could not reach any service.
 
 ## 1.4.0 (2026-12-09)
 

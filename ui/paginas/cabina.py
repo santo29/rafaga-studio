@@ -94,8 +94,9 @@ class PaginaCabina(PaginaTrabajo):
         except Exception:  # sin tarjeta de sonido o sin permisos de micrófono
             entradas = []
         self.micro.addItem(t("Micrófono por defecto"), None)
-        for nombre in entradas:  # por su nombre: el número cambia si se rehace la lista de PortAudio
-            self.micro.addItem(f"🎤 {nombre}", nombre)
+        # Por su nombre (el número cambia si se rehace la lista de PortAudio) y, si dos se llaman igual, cuál de ellos
+        for k, nombre in enumerate(entradas):
+            self.micro.addItem(f"🎤 {nombre}", (nombre, entradas[:k].count(nombre)))
 
     def _grabar(self):
         pista = archivo_valido(self, self.pista.text().strip(), seguro.AUDIOS, t("pista"))

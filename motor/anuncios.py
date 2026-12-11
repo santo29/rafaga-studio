@@ -6,7 +6,7 @@ import traceback
 from pathlib import Path
 from typing import Callable
 
-from . import ia, memoria, nubes, seguro, video
+from . import ia, memoria, nubes, revision, seguro, video
 from .desde_prompt import (ESCENA, FALTAS, LETRAS_POR_SEGUNDO, MOVIMIENTO, al_presupuesto, idioma_codigo, idioma_de, montar, palabras_por_segundo,
                            relanzar_con_gasto)
 from .idioma import IDIOMAS, t
@@ -156,6 +156,11 @@ def crear(foto: str, producto: str = "", detalles: str = "", publico: str = "", 
         # la pidió en ninguna (pasó con Groq: ningún anuncio enseñaba el producto), va en la del medio, la de la
         # solución; y siempre en el cierre.
         notas_k, escenas = [], v["escenas"]
+        producto_revisado = revision.imagenes(con_producto, notas_k, revision.imagenes_gratis(con_referencia=True),
+                                              rehacer=lambda p, w, h, d: ia.imagen_con_producto(p, foto_local, w, h, d,
+                                                                                                avisos=notas_k),
+                                              a_proposito=revision.A_PROPOSITO.format(que="el producto real"))
+        libre_revisado = revision.imagenes(ia.imagen, notas_k, revision.imagenes_gratis())
         fotos = {i for i, e in enumerate(escenas) if "the product" in e["imagen"].lower()}
         if not fotos and escenas:
             medio = escenas[len(escenas) // 2]
@@ -165,11 +170,17 @@ def crear(foto: str, producto: str = "", detalles: str = "", publico: str = "", 
             cierra = bool((oferta or producto).strip())  # el cierre copia el último cuadro: sin fundido a negro
             montado = montar(v, carpeta, formato, voz, aviso, nombre=f"anuncio_{k}_base", desde=desde,
                              hasta=desde + 0.8 / total, respaldo=foto_local, notas=notas_k, pagados=pagados, pago=pago,
+                             # tu IA mira cada escena antes de animarla; rehacer la del producto edita con su foto
                              crear_imagen=lambda p, w, h, d, fotos=fotos: (
-                                 con_producto if int(d.stem.rsplit("_", 1)[1]) in fotos else ia.imagen)(p, w, h, d),
-                             fundido=not cierra)
+                                 producto_revisado if int(d.stem.rsplit("_", 1)[1]) in fotos else libre_revisado)(
+                                 p, w, h, d),
+                             fundido=not cierra, revisar=False)
             archivo = video.cierre(montado, oferta or producto, formato, carpeta / f"anuncio_{k}.mp4",
                                    producto=foto_local) if cierra else montado
+            if revision.activa():  # el anuncio entero, con su cierre: lo que vea va a sus avisos
+                aviso(t("Tu IA está revisando el video terminado…"), desde + 0.8 / total)
+                revision.video_terminado(archivo, notas_k, "Textos que deben leerse en pantalla: " + " | ".join(
+                    filter(None, [*(e.get("texto_pantalla") or "" for e in escenas), oferta or producto])))
         except Exception as error:  # lo ya pagado (también en las variantes anteriores) no se pierde de vista
             relanzar_con_gasto(error, notas + notas_k, carpeta)
         notas += [t("Anuncio {n}: {nota}", n=k, nota=nota) for nota in notas_k]

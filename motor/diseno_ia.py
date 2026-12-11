@@ -10,7 +10,7 @@ from typing import Callable
 
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QTextDocument, QTextOption
 
-from . import diseno, ia, marca, memoria, recursos
+from . import diseno, ia, marca, memoria, recursos, revision
 from .idioma import actual, IDIOMAS, t, texto_de_error
 
 MAX_CAPAS, MAX_FOTOS = 14, 2  # el gasto (cada foto es una imagen de IA) y el tiempo no los decide la IA
@@ -621,6 +621,9 @@ def crear(pedido: str, tipo: str = "post", usar_marca: bool = True,
 
     carpeta = diseno.nueva_carpeta(d["nombre"])
     fotos = ([d["fondo"]] if d["fondo"]["tipo"] == "imagen" else []) + [c for c in d["capas"] if c["tipo"] == "imagen"]
+    # tu IA mira cada foto antes de ponerla: con letras raras o sin lo pedido, se rehace (si es gratis)
+    dibujar = revision.imagenes(ia.imagen, avisos, revision.imagenes_gratis(),
+                                que=lambda _: t("la foto {n} del diseño", n=n))
     for n, foto in enumerate(fotos, 1):
         paso = 0.2 + 0.65 * (n - 1) / len(fotos)
         aviso(t("Foto {n} de {total}…", n=n, total=len(fotos)), paso)
@@ -630,10 +633,10 @@ def crear(pedido: str, tipo: str = "post", usar_marca: bool = True,
         detras = _detras(d["capas"][:d["capas"].index(foto)], foto, d["fondo"], alto) if es_dibujo else ""
         try:
             # Al tamaño de su caja; los servicios no hacen imágenes de menos de 64 px
-            hecha = ia.imagen(_prompt(foto["prompt_imagen"], estilo, es_dibujo, detras),
-                              max(64, ancho if es_fondo else foto["ancho"]), max(64, alto if es_fondo else foto["alto"]),
-                              carpeta / "imagenes" / (foto["imagen"] if es_fondo else foto["archivo"]),
-                              calidad=calidad)
+            hecha = dibujar(_prompt(foto["prompt_imagen"], estilo, es_dibujo, detras),
+                            max(64, ancho if es_fondo else foto["ancho"]), max(64, alto if es_fondo else foto["alto"]),
+                            carpeta / "imagenes" / (foto["imagen"] if es_fondo else foto["archivo"]),
+                            calidad=calidad)
             # La IA no clava el color pedido: si la ilustración va sobre el fondo liso, el fondo toma el de su borde y
             # no se ve el recuadro
             if es_dibujo and d["fondo"]["tipo"] == "color" and not any(
@@ -665,10 +668,16 @@ def crear(pedido: str, tipo: str = "post", usar_marca: bool = True,
         except ValueError as e:
             avisos.append(t("No se pudo poner el logo de la marca ({error}).", error=e))
 
+    if propuesta is None:  # la ortografía de sus textos (gratis con Groq), sin cambiar sus palabras; la de un agente
+        # de fuera, tal cual: se le prometió que con su diseño no se usa la IA de texto de la app
+        ia.repasar([c for c in d["capas"] if c["tipo"] == "texto"], ("texto",), notas=avisos)
     aviso(t("Guardando el diseño y la vista previa…"), 0.9)
     d = diseno.validar(d)
     diseno.guardar(d, carpeta)
     png = diseno.exportar(d, carpeta, carpeta / "vista_previa.png")
+    if revision.activa():  # lo que vea se dice en los avisos: el diseño es editable
+        aviso(t("Tu IA está revisando el diseño…"), 0.95)
+        revision.diseno_terminado(png, pedido or d["nombre"], avisos)
     aviso(t("¡Listo! Hay avisos ({n}).", n=len(avisos)) if avisos else t("¡Listo!"), 1.0)
     descripcion = _txt(r.get("descripcion"), 1000)
     return {"tipo": "diseno", "carpeta": str(carpeta), "archivo": str(png), "diseno": d, "avisos": avisos,

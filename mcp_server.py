@@ -32,7 +32,7 @@ def _ruta(ruta: str) -> str:
 
 import httpx  # noqa: E402
 
-from motor import actividad, director, diseno, guardia, herramientas
+from motor import actividad, director, diseno, guardia, herramientas, revision
 from motor.idioma import t, texto_de_error
 
 guardia.ORIGEN = "mcp"  # lo que apunte Ráfaga Guardia desde este proceso viene de un agente
@@ -139,8 +139,9 @@ def herramienta(funcion):
                 raise ToolError(t("el usuario no lo aceptó: no se hizo ni se gastó nada"))
         if datos is not None:  # con la voz elegida; los demás argumentos, tal como llegaron
             args, kwargs = (), dict(datos)
-        try:
-            return funcion(*args, **kwargs)
+        try:  # con su guion, biblia o diseño se le prometió que no se usa la IA de texto de la app: tampoco para revisar
+            with revision.apagada(any(kwargs.get(k) for k in ("guion", "propuesta", "biblia"))):
+                return funcion(*args, **kwargs)
         except (ValueError, RuntimeError, httpx.HTTPError) as e:  # el de httpx, en claro (venía en inglés con un enlace)
             raise ToolError(texto_de_error(e)) from None
     return mcp.tool()(envoltura)

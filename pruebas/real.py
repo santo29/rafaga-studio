@@ -6,7 +6,17 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from motor import cabina, claves, desde_prompt, ia, nichos, nubes, shorts, video
+import socket  # noqa: E402
+
+import pruebas  # noqa: E402
+from motor import actividad, cabina, claves, desde_prompt, ia, nichos, nubes, shorts, video  # noqa: E402
+
+# El paquete pruebas quita internet y aparta las claves, los ajustes y la actividad de verdad (para las demás pruebas):
+# esta es la única que los usa a propósito, y sin esto ninguna llamada salía («sin internet en las pruebas»)
+socket.getaddrinfo = pruebas._resolver
+_DATOS = Path(claves.__file__).resolve().parent.parent / "datos"
+claves.ARCHIVO, claves.AJUSTES = _DATOS / "claves.json", _DATOS / "ajustes.json"
+claves.CONEXIONES, actividad.ARCHIVO = _DATOS / "conexiones.json", _DATOS / "actividad.json"
 
 TMP = Path(tempfile.mkdtemp())
 resultados = []

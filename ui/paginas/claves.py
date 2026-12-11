@@ -243,6 +243,16 @@ class PaginaClaves(QWidget):
         fila.addWidget(texto)
         fila.addWidget(self.voz_fija, 1)
         defecto_lay.addLayout(fila)
+        # Encendida de fábrica (motor/revision.py), pero es tuya: manda tus imágenes a tu IA de texto y cuesta céntimos
+        self.revisar = QCheckBox(t("Revisar con tu IA lo que hago antes de entregarlo."))
+        self.revisar.setChecked(claves.ajustes().get("revisar_con_ia") is not False)
+        self.revisar.toggled.connect(lambda v: claves.elegir_por_defecto("revisar_con_ia", v))
+        defecto_lay.addWidget(self.revisar)
+        defecto_lay.addWidget(etiqueta(t("Solo con Claude, ChatGPT o Gemini como IA de texto: mira cada imagen antes de "
+                                         "animarla y el video o el diseño terminados (unos céntimos por trabajo). Una "
+                                         "imagen que salga mal se rehace una vez si es gratis; si cuesta, te lo dice. "
+                                         "Lo que vea en el video o el diseño terminados te lo dice, sin rehacerlo."),
+                                       "sub"))
         # Apagado de fábrica: con él, la app ya no puede impedir que un enlace llegue a tu red local (seguro.es_fake_ip).
         # El aviso va debajo: una casilla no parte su texto en líneas y, entero, la página no cabía en 1280 px
         fake_ip = QCheckBox(t("Uso un proxy «fake-ip» (Clash…): permitir descargas a través de él."))

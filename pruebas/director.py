@@ -373,6 +373,10 @@ def lista_pa(*nombres):  # como la da PortAudio con MME (nombres cortados a 31 l
 
 abiertos, oidos, rehechos = [], [], []
 sounddevice.InputStream = lambda **k: abiertos.append(k) or Micro(frase + [silencio] * 100)
+# El de PortAudio al abrir la app: el 1 de lista_pa (el portátil), sea cual sea el de este PC. default.device se
+# cambia por dentro (es el mismo objeto): se guarda una copia de lo que tenía para dejarlo igual
+_por_defecto = list(sounddevice.default.device._pair)
+sounddevice.default.device = (1, None)
 try:
     voz.micros_windows = lambda: [(portatil, True, {"consola", "multimedia"}), (audifonos, False, {"comunicaciones"})]
     sounddevice.query_devices = lambda: lista_pa(portatil, audifonos)
@@ -440,11 +444,90 @@ try:
     finally:
         sounddevice.Stream = _flujo
     assert flujos == [((2, None), 1), ((1, None), 1)] and voz._EN_USO[0] == 0, flujos
+    # Nunca escucha por lo que graba el sonido del PC (Mezcla estéreo, un cable virtual) ni por unos altavoces: con el
+    # micrófono silenciado, eso metía en el chat lo que sonara en el PC
+    mezcla, cable, linea = "Stereomix (Realtek(R) Audio)", "CABLE Output (VB-Audio Virtual Cable)", "Line (UMC204HD)"
+    otro, salida = "USB Audio Device", "Speakers (USB Audio)"
+    sounddevice.query_devices = lambda: lista_pa(portatil, mezcla, cable, linea, audifonos, otro, salida)
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}, 4), (mezcla, False, set(), 4), (cable, False, set(), 4),
+                                  (salida, False, set(), 1)]
+    try:
+        voz.elegir_micro()
+        raise AssertionError("el sonido del PC no es un micrófono")
+    except voz.MicroSilenciado:
+        pass
+    # Una interfaz de audio que Windows llama «Line (…)» sí vale (se graba la voz con ella), pero la última
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}, 4), (linea, False, set(), 2), (mezcla, False, set(), 4)]
+    assert voz.elegir_micro() == (4, linea)
+    # Entre otros vivos sin rol, primero el que Windows dice que es un micrófono (aquí, los audífonos), luego el que no
+    # dice su tipo y al final la línea
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}, 4), (linea, False, set(), 2), (otro, False, set(), None),
+                                  (audifonos, False, set(), 5)]
+    assert voz.elegir_micro() == (5, audifonos)
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}, 4), (linea, False, set(), 2), (otro, False, set(), 10)]
+    assert voz.elegir_micro() == (6, otro)
+    # Windows cambió de micrófono por defecto con la app abierta: se abre ese por su nombre, no el que PortAudio leyó
+    # al abrirse (sounddevice.default.device[0] es el del portátil)
+    sounddevice.query_devices = lambda: lista_pa(portatil, audifonos)
+    voz.micros_windows = lambda: [(portatil, False, set(), 4), (audifonos, False, {"consola"}, 5)]
+    assert voz.elegir_micro() == (2, audifonos)
+    # Dos micrófonos con el mismo nombre: la cabina graba con el elegido en su lista, no siempre con el primero
+    sounddevice.query_devices = lambda: lista_pa(portatil, "USB Mic", "USB Mic")
+    assert (voz.indice_micro("USB Mic"), voz.indice_micro("USB Mic", 1), voz.indice_micro("USB Mic", 2)) == (2, 3, None)
+    flujos.clear()
+    sounddevice.Stream = Flujo
+    try:
+        for elegido in (("USB Mic", 1), ["USB Mic", 1], ("USB Mic", 0)):  # como lo guarda su lista (tupla o lista)
+            cabina.grabar(pista, tmp / "toma5.wav", threading.Event(), elegido)
+    finally:
+        sounddevice.Stream = _flujo
+    assert [f[0] for f in flujos] == [(3, None), (3, None), (2, None)], flujos
+    # Desenchufado con la app abierta: PortAudio aún lo tiene, con su número viejo, y abrirlo falla. Se rehace la lista:
+    # si ya no está, se dice (antes, el error en crudo de PortAudio); si cambió de número, se graba con él
+    muertos = {2}
+
+    class Viejo(Flujo):
+        def __init__(self, **k):
+            super().__init__(**k)
+            if k["device"][0] in muertos:
+                raise sounddevice.PortAudioError("Invalid device [PaErrorCode -9996]")
+    sounddevice.query_devices = lambda: lista[0]
+    sounddevice.Stream = Viejo
+    try:
+        for despues, sale in ((lista_pa(portatil), "ya no está conectado"), (lista_pa(portatil, "Otro", "USB Mic"), None)):
+            lista[0], flujos[:] = lista_pa(portatil, "USB Mic"), []
+            sounddevice._initialize = lambda despues=despues: lista.__setitem__(0, despues)
+            try:
+                cabina.grabar(pista, tmp / "toma6.wav", threading.Event(), ("USB Mic", 0))
+                assert sale is None and [f[0] for f in flujos] == [(2, None), (3, None)], flujos
+            except RuntimeError as e:
+                assert sale and sale in str(e) and "USB Mic" in str(e), e
+        # Con el de por defecto, sin nombre que buscar: el aviso de siempre, no el error de PortAudio
+        muertos.add(None)
+        voz.micros_windows = lambda: [(portatil, False, {"consola"}, 4)]
+        lista[0] = lista_pa(portatil)
+        try:
+            cabina.grabar(pista, tmp / "toma7.wav", threading.Event())
+            raise AssertionError("sin micrófono que abrir, la cabina debe avisar")
+        except RuntimeError as e:
+            assert "No encuentro un micrófono que funcione" in str(e), e
+    finally:
+        sounddevice.Stream = _flujo
+    assert voz._EN_USO[0] == 0
+    # En la cabina, el aviso habla de su botón («Grabar»), no del «Hablar» del chat de voz
+    voz.micros_windows = lambda: [(portatil, True, {"consola"}, 4)]
+    try:
+        cabina.grabar(pista, tmp / "toma4.wav", threading.Event())
+        raise AssertionError("con todo silenciado, la cabina debe avisar sin grabar")
+    except voz.MicroSilenciado as e:
+        assert "«Grabar»" in str(e) and "«Hablar»" not in str(e), e
 finally:
     sounddevice.InputStream, sounddevice.query_devices = _entrada, _lista
     sounddevice._terminate, sounddevice._initialize = _rehacer
+    sounddevice.default.device._pair[:] = _por_defecto
 reales = _micros()  # el Core Audio real responde sin grabar (y nunca tumba la app)
-assert reales is None or all(isinstance(n, str) and isinstance(m, bool) and isinstance(r, set) for n, m, r in reales)
+assert reales is None or all(isinstance(n, str) and isinstance(m, bool) and isinstance(r, set)
+                             and (f is None or isinstance(f, int)) for n, m, r, f in reales)
 voz.micros_windows = lambda: None  # no se sabe (otro sistema): el de por defecto y decide lo que llega, como antes
 try:
     sounddevice.InputStream = lambda **k: Micro(frase + [silencio] * 100)

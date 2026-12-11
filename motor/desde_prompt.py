@@ -10,7 +10,7 @@ from typing import Callable
 
 import edge_tts
 
-from . import claves, guardia, ia, memoria, nubes, seguro, video
+from . import claves, guardia, ia, memoria, nubes, revision, seguro, video
 from .idioma import actual, dinero, IDIOMAS, porcentaje, t, texto_de_error
 from .shorts import PROYECTOS
 
@@ -616,16 +616,23 @@ def generar(prompt: str, formato: str = "9:16", segundos: int = 45, voz: str = "
     crear_imagen = foto = None
     if imagen:
         foto = Path(shutil.copy(imagen, carpeta / f"referencia{Path(imagen).suffix.lower()}"))
+        # el estilo ya va dentro de p; si la edición con la foto falla, la escena sale igual y se dice. Tu IA mira
+        # cada escena antes de animarla (revision); la foto del usuario, no
+        con_foto = revision.imagenes(lambda p, w, h, d: ia.imagen_con_producto(p, foto, w, h, d, realista=False,
+                                                                               avisos=notas),
+                                     notas, revision.imagenes_gratis(con_referencia=True),
+                                     a_proposito=revision.A_PROPOSITO.format(
+                                         que="lo que sale (persona, mascota u objeto)"))
 
         def crear_imagen(p, w, h, destino):  # 1ª escena: la foto tal cual; las demás, con el mismo sujeto
             if destino.name == "video_final_imagen_00.png":  # por su número (con animado, la 1ª puede no pasar aquí)
                 return ia.guardar_imagen(foto.read_bytes(), destino)  # un PNG de verdad, aunque la foto sea JPG
-            # el estilo ya va dentro de p; si la edición con la foto falla, la escena sale igual y se dice
-            return ia.imagen_con_producto(p, foto, w, h, destino, realista=False, avisos=notas)
+            return con_foto(p, w, h, destino)
+    dibujar = crear_imagen or revision.imagenes(ia.imagen, notas, revision.imagenes_gratis())
     cobrados = set()  # escenas que hablan cobradas sin llegar: montar no las paga otra vez con un clip mudo
-    hablados = clips_hablados(guion, carpeta, formato, aviso, foto, notas, crear_imagen, quien, cobrados) \
+    # el primer fotograma de una escena que habla (Kling, Seedance) se mira antes de pagarla
+    hablados = clips_hablados(guion, carpeta, formato, aviso, foto, notas, dibujar, quien, cobrados) \
         if animado else {}
-    dibujar = crear_imagen or ia.imagen
     try:  # la imagen que ya hizo clips_hablados (el primer fotograma de Kling) no se pide otra vez
         final = montar(guion, carpeta, formato, voz, aviso, respaldo=foto, notas=notas, hablados=hablados,
                        crear_imagen=lambda p, w, h, d: d if d.is_file() else dibujar(p, w, h, d),
@@ -822,8 +829,7 @@ def _ya_animada(clip: Path, imagen) -> bool:
 def _imagenes_gratis() -> bool:
     """Si las imágenes de este trabajo salen gratis: la IA de imágenes elegida no cobra (Gemini y las de
     ia.PRECIO_IMAGEN sí) ni edita con una foto de referencia (los anuncios pegan el producto con ella)."""
-    proveedor = (claves.para("imagen") or {}).get("proveedor")
-    return proveedor != "gemini" and not ia.PRECIO_IMAGEN.get(proveedor) and not ia.puede_referencia()
+    return revision.imagenes_gratis(con_referencia=True)
 
 
 def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[str, float], None],
@@ -831,11 +837,12 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
            hasta: float = 0.97, respaldo: Path | None = None, notas: list | None = None,
            hablados: dict[int, Path] | None = None, pagados: dict | None = None, pago: str | None = None,
            sin_pago=frozenset(), velocidad: float = 1.0, musica: Path | None = None,
-           fundido: bool = True) -> Path:
+           fundido: bool = True, revisar: bool = True) -> Path:
     """Convierte un guion (escenas con narración e imagen; opcionales: «movimiento», lo que se mueve en el plano, y
     «texto_pantalla», lo que se lee sin decirse) en un video terminado, con el acabado de estudio de video.unir.
     musica: una pista de fondo (sin voz) que baja cuando se habla; sin narración, lleva el video.
     fundido: acaba en negro y en silencio; False si después va otro tramo (el cierre de un anuncio).
+    revisar: tu IA mira el video al terminar (revision.video_terminado); False si quien llama lo mira ya acabado.
     velocidad: la de la voz (1.2 = un 20 % más rápida), para que la narración del usuario quepa en lo pedido.
     crear_imagen(prompt, ancho, alto, destino) permite cambiar cómo se hacen las imágenes (p. ej. con el producto).
     respaldo: imagen que existe y se usa si falla una imagen y todavía no hay ninguna buena (p. ej. la foto).
@@ -1016,7 +1023,12 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
         notas.append(t("El video va en silencio: no lleva voz ni música."))  # nunca mudo sin decirlo
     acabado = t("Acabado: color, fundidos y sonido…")
     aviso(acabado, hasta)
-    return video.unir(partes, carpeta / f"{nombre}.mp4", formato,
-                      [e.get("texto_pantalla") or "" for e in guion["escenas"]],
-                      video.look_de(guion.get("estilo_visual", "")), musica,
-                      lambda f: aviso(acabado, hasta + (fin - hasta) * f), fundido)
+    textos = [e.get("texto_pantalla") or "" for e in guion["escenas"]]
+    final = video.unir(partes, carpeta / f"{nombre}.mp4", formato, textos,
+                       video.look_de(guion.get("estilo_visual", "")), musica,
+                       lambda f: aviso(acabado, hasta + (fin - hasta) * f), fundido)
+    if revisar and notas is not None and revision.activa():  # lo que vea se dice en los avisos: rehacer el video no es gratis
+        aviso(t("Tu IA está revisando el video terminado…"), fin)
+        revision.video_terminado(final, notas, f"Textos que deben leerse en pantalla: {' | '.join(filter(None, textos))}"
+                                 if any(textos) else "")
+    return final

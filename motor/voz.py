@@ -115,23 +115,50 @@ def _rehacer_lista() -> bool:
         return True
 
 
-def _indice(nombre: str) -> int | None:
+def _coincide(corto: str, nombre: str) -> bool:
+    """Si el nombre de PortAudio es el de ese micrófono: MME corta los nombres a 31 letras."""
+    return bool(corto) and nombre.startswith(corto) and len(corto) >= min(len(nombre), 31)
+
+
+def _indice(nombre: str, cual: int = 0) -> int | None:
+    """El micrófono de PortAudio con ese nombre; cual: cuál de los que se llaman igual (dos micrófonos iguales)."""
     import sounddevice as sd
     api = sd.default.hostapi
-    for i, d in enumerate(sd.query_devices()):
-        corto = d["name"]  # MME corta los nombres a 31 letras
-        if (d["max_input_channels"] > 0 and d["hostapi"] == api and corto and nombre.startswith(corto)
-                and len(corto) >= min(len(nombre), 31)):
-            return i
-    return None
+    iguales = [i for i, d in enumerate(sd.query_devices())
+               if d["max_input_channels"] > 0 and d["hostapi"] == api and _coincide(d["name"], nombre)]
+    return iguales[cual] if 0 <= cual < len(iguales) else None
 
 
-def indice_micro(nombre: str) -> int | None:
+def indice_micro(nombre: str, cual: int = 0) -> int | None:
     """Dónde está ese micrófono en la lista de PortAudio (si se conectó con la app abierta, la rehace). None: no está."""
-    indice = _indice(nombre)
+    indice = _indice(nombre, cual)
     if indice is None and _rehacer_lista():
-        indice = _indice(nombre)
+        indice = _indice(nombre, cual)
     return indice
+
+
+# Entradas que graban el sonido del propio PC, no una voz: con el micrófono de Windows silenciado, escuchar por ellas
+# metía en el chat lo que sonara en el PC (una llamada, un video). Por su nombre y por su tipo en Windows
+_NO_ES_MICRO = re.compile(r"stereo ?mix|mezcla est[eé]reo|mixage st[eé]r[eé]o|mixagem est[eé]reo|what u hear|wave out|"
+                          r"loopback|cable output|voicemeeter|vb-audio|steam streaming", re.I)
+_FORMAS_NO_MICRO = {1, 3, 7, 8, 9}  # altavoces, auriculares sin micro y salidas digitales (EndpointFormFactor)
+_FORMAS_MICRO = {4, 5, 6}  # micrófono, audífonos con micro, auricular de teléfono
+# La línea (2) va detrás de esos, pero vale: muchas interfaces USB de grabar voz salen en Windows como «Line (…)»
+
+
+def _forma(m) -> int | None:
+    return m[3] if len(m) > 3 else None
+
+
+def _de_windows(nombre: str) -> tuple[int | None, str]:
+    """El micrófono de Windows por defecto. PortAudio lee el suyo al abrir la app: si Windows cambió de micrófono
+    después (unos audífonos que se conectan), se abre por su nombre; si PortAudio no lo tiene, el suyo, como antes."""
+    import sounddevice as sd
+    lista, i = sd.query_devices(), sd.default.device[0]
+    suyo = lista[i]["name"] if isinstance(i, int) and 0 <= i < len(lista) else ""
+    if _coincide(suyo, nombre):
+        return None, nombre
+    return indice_micro(nombre), nombre
 
 
 def elegir_micro() -> tuple[int | None, str | None]:
@@ -142,16 +169,21 @@ def elegir_micro() -> tuple[int | None, str | None]:
     lista = micros_windows()
     if not lista:
         return None, None
-    vivos = sorted((m for m in lista if not m[1]), key=lambda m: ("consola" not in m[2], "comunicaciones" not in m[2]))
-    if vivos and "consola" in vivos[0][2]:
-        return None, vivos[0][0]
+    vivos = [m for m in lista if not m[1]]
+    defecto = next((m for m in vivos if "consola" in m[2]), None)
+    if defecto:
+        return _de_windows(defecto[0])
+    # Otro que grabe una voz (nunca el sonido del PC): primero el de llamadas, luego los de tipo micrófono y al final
+    # una línea (una interfaz de audio)
+    vivos = sorted((m for m in vivos if not _NO_ES_MICRO.search(m[0]) and _forma(m) not in _FORMAS_NO_MICRO),
+                   key=lambda m: ("comunicaciones" not in m[2], _forma(m) not in _FORMAS_MICRO, _forma(m) == 2))
     for rehacer in (False, True):
         if rehacer and not (vivos and _rehacer_lista()):
             break
-        for nombre, _, _ in vivos:
-            indice = _indice(nombre)
+        for m in vivos:
+            indice = _indice(m[0])
             if indice is not None:
-                return indice, nombre
+                return indice, m[0]
     raise MicroSilenciado(SILENCIADO())
 
 
@@ -164,10 +196,11 @@ def SILENCIADO() -> str:  # noqa: N802 (una función y no una constante: el text
              "del portátil, o Configuración › Sonido › Entrada y Privacidad › Micrófono) y pulsa «Hablar» otra vez.")
 
 
-def micros_windows() -> list[tuple[str, bool, set[str]]] | None:
+def micros_windows() -> list[tuple[str, bool, set[str], int | None]] | None:
     """Los micrófonos activos de Windows (Core Audio, solo lectura: no graba ni cambia nada): (nombre, silenciado, para
-    qué es el de por defecto: «consola», «multimedia», «comunicaciones»). None si no se puede saber (otro sistema o un
-    fallo): entonces decide lo que llega del micrófono, como antes."""
+    qué es el de por defecto: «consola», «multimedia», «comunicaciones», y su tipo: EndpointFormFactor, 4 micrófono,
+    5 audífonos, 2 línea…; None si no lo dice). None si no se puede saber (otro sistema o un fallo): entonces decide
+    lo que llega del micrófono, como antes."""
     if os.name != "nt":
         return None
     import ctypes
@@ -179,7 +212,7 @@ def micros_windows() -> list[tuple[str, bool, set[str]]] | None:
     class Clave(ctypes.Structure):  # PROPERTYKEY
         _fields_ = [("fmtid", Guid), ("pid", wintypes.DWORD)]
 
-    class Valor(ctypes.Structure):  # PROPVARIANT (el nombre llega como texto)
+    class Valor(ctypes.Structure):  # PROPVARIANT (el nombre llega como texto; el tipo, como número: VT_UI4)
         _fields_ = [("vt", wintypes.USHORT), ("r1", wintypes.WORD), ("r2", wintypes.WORD), ("r3", wintypes.WORD),
                     ("texto", c_void_p), ("resto", c_void_p)]
 
@@ -236,10 +269,19 @@ def micros_windows() -> list[tuple[str, bool, set[str]]] | None:
                 nombre = ctypes.wstring_at(valor.texto) if valor.texto else ""
             finally:
                 libre.PropVariantClear(byref(valor))
+            forma = Valor()
+            try:  # PKEY_AudioEndpoint_FormFactor
+                metodo(propiedades, 5, POINTER(Clave), POINTER(Valor))(
+                    propiedades, byref(Clave(guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"), 0)), byref(forma))
+                tipo = (forma.texto or 0) & 0xFFFFFFFF if forma.vt == 19 else None
+            except OSError:
+                tipo = None
+            finally:
+                libre.PropVariantClear(byref(forma))
             metodo(dispositivo, 3, POINTER(Guid), wintypes.DWORD, c_void_p, POINTER(c_void_p))(
                 dispositivo, byref(guid("5CDF2C82-841E-4546-9722-0CF74078229A")), 23, None, byref(volumen))
             metodo(volumen, 15, POINTER(wintypes.BOOL))(volumen, byref(mudo))  # IAudioEndpointVolume::GetMute
-            lista.append((nombre, bool(mudo.value), roles.get(ident(dispositivo), set())))
+            lista.append((nombre, bool(mudo.value), roles.get(ident(dispositivo), set()), tipo))
         return lista
     except (OSError, ValueError):  # Core Audio que no responde: no se sabe
         return None

@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable
 
-from . import claves, guardia, ia, memoria, seguro, video
+from . import claves, guardia, ia, memoria, revision, seguro, video
 from .desde_prompt import con_glosario, relanzar_con_gasto
 from .idioma import actual, IDIOMAS, porcentaje, t, texto_de_error
 from .shorts import PROYECTOS
@@ -149,6 +149,7 @@ def crear(cancion: str, titulo: str = "", letra: str = "", genero: str = "", for
 
     partes, animar_ia, ultima, de_donde = [], True, None, ""
     pagados = 0  # con Kling o Seedance, cada escena animada se paga (hasta MAX_ESCENAS)
+    dibujar = revision.imagenes(ia.imagen, notas, revision.imagenes_gratis())  # tu IA la mira antes de animarla
     try:
         for i, descripcion in enumerate(escenas):
             guardia.sin_cerrar()  # cerrando la app: la escena siguiente ya no se hace (su imagen se tomaba por fallida)
@@ -156,8 +157,8 @@ def crear(cancion: str, titulo: str = "", letra: str = "", genero: str = "", for
             aviso(t("Escena {n} de {total}: imagen…", n=i + 1, total=n), paso)
             nueva = False  # solo se anima una imagen recién creada: repetir una sería gastar cuota en lo mismo
             try:
-                img = ultima = ia.imagen(f"{con_glosario(descripcion)}, {plan['estilo_visual']}", ancho, alto,
-                                         carpeta / f"imagen_{i:02d}.png")
+                img = ultima = dibujar(f"{con_glosario(descripcion)}, {plan['estilo_visual']}", ancho, alto,
+                                       carpeta / f"imagen_{i:02d}.png")
                 nueva, de_donde = True, t("la imagen anterior")
             except Exception as error:
                 if ultima is None:  # ni una imagen todavía: fondo de color para que el videoclip salga igual
@@ -190,6 +191,9 @@ def crear(cancion: str, titulo: str = "", letra: str = "", genero: str = "", for
         visual = video.unir(partes, carpeta / "visual.mp4")
         aviso(t("Poniendo la canción, las ondas y la letra…"), 0.93)
         final = video.con_cancion(visual, audio, formato, palabras, carpeta / "video_musical.mp4")
+        if revision.activa():  # lo que vea se dice en los avisos: rehacer el video no es gratis
+            aviso(t("Tu IA está revisando el video terminado…"), 0.97)
+            revision.video_terminado(final, notas)
     except Exception as error:  # los clips de pago ya hechos se dicen: reintentar los pagaría otra vez
         relanzar_con_gasto(error, [ia.nota_pago(pago, pagados)] if pagados else [], carpeta)
 

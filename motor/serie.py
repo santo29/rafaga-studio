@@ -18,11 +18,12 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, seguro, video
+from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, revision, seguro, video
 from .idioma import IDIOMAS, actual, t, texto_de_error
 
 CARPETA = Path(__file__).resolve().parent.parent / "datos" / "series"
 MAX_PERSONAJES, MAX_PLANOS, MAX_EPISODIOS = 6, 40, 200
+MAX_SAGA, MAX_LETRAS_SAGA = 12, 400  # capítulos del plan de una saga y letras de cada uno
 LAMINA = (832, 1248)  # cuerpo entero, de pie
 # Las voces de desde_prompt.VOCES que son de mujer
 MUJERES = {"Ramona", "Karina", "Belkys", "Dalia", "Elvira", "Ava", "Francisca", "Denise"}
@@ -47,8 +48,13 @@ ESQUEMA_SERIE = {"type": "object", "properties": {
     "personajes": {"type": "array", "items": {"type": "object", "properties": {
         "nombre": {"type": "string"}, "descripcion": {"type": "string"}, "personalidad": {"type": "string"},
         "genero": {"type": "string"}}, "required": ["nombre", "descripcion", "personalidad", "genero"],
-        "additionalProperties": False}}},
+        "additionalProperties": False}},
+    "saga": {"type": "array", "items": {"type": "string"}}},
+    # La saga no es obligatoria: la IA gratis sin clave corta las respuestas largas, y sin plan la serie sale igual
+    # (cada capítulo sigue la historia, como antes de que existiera). Pasó en la revisión: obligatoria, una biblia de
+    # 6 personajes que antes salía fallaba 4 veces y no se creaba
     "required": ["titulo", "sinopsis", "personajes"], "additionalProperties": False}
+ESQUEMA_BIBLIA_FUERA = ESQUEMA_SERIE  # la que escribe un agente (MCP): igual
 
 ESQUEMA_EPISODIO = {"type": "object", "properties": {
     "titulo": {"type": "string"}, "resumen": {"type": "string"},
@@ -70,8 +76,11 @@ INSTRUCCIONES_SERIE = """Eres creador de series animadas. Con la idea del usuari
     arma u objeto propio), de 50 a 80 palabras, para dibujarlo siempre igual. Sin nombres de obras ni de autores.
   - personalidad: 1 o 2 frases.
   - genero: hombre, mujer u otro.
+- saga: el plan de la primera saga, de 6 a 10 capítulos en orden, uno por elemento, en una o dos frases cortas
+  (como mucho 200 letras, terminadas en punto): lo que pasa en él y el giro con que termina. Que el conflicto crezca de capítulo en capítulo
+  hasta un clímax y un cierre que resuelva la saga y deje abierta la siguiente. Ningún capítulo repite lo de otro.
 - Si la idea se inspira en una obra que existe, toma su tono y su género, nunca sus personajes, nombres ni diseños.
-- Título, sinopsis, nombres y personalidades en {idioma}.
+- Título, sinopsis, nombres, personalidades y saga en {idioma}.
 """ + FALTAS
 
 INSTRUCCIONES_EPISODIO = """Eres guionista y director de storyboard de una serie animada. Escribe el capítulo {numero}.
@@ -81,6 +90,10 @@ Personajes (usa SOLO estos nombres, escritos igual):
 {personajes}
 Lo que pasó en los capítulos anteriores:
 {antes}
+Cómo terminó el capítulo anterior (sus últimos planos, en orden):
+{final}
+Plan de la saga (→ es este capítulo):
+{saga}
 
 Divide el capítulo en planos, como un storyboard. Cada plano:
 - descripcion: lo que se ve, en inglés y muy visual: lugar, acción, tipo de plano y cámara, luz. Nombra a los
@@ -89,7 +102,11 @@ Divide el capítulo en planos, como un storyboard. Cada plano:
 - personajes: los nombres de los que salen en el plano (puede estar vacío).
 - habla: el nombre del personaje que habla en ese plano, o "Narrador".
 - texto: lo que dice, 1 o 2 frases cortas, en {idioma}.
-Empieza con un gancho, mantén la continuidad con lo anterior y termina dejando ganas del siguiente capítulo.
+Empieza con un gancho y termina dejando ganas del siguiente capítulo. El primer plano retoma justo donde terminó el
+anterior (el mismo momento o su consecuencia directa). Lo que pida la idea para este capítulo manda sobre el plan y
+sobre cómo empieza; en lo que no diga, haz lo que el plan dice para este capítulo, sin adelantar lo de los siguientes
+ni repetir lo que ya pasó. Cada personaje habla y actúa según su personalidad; un conflicto claro que avanza y un giro:
+nada se resuelve por casualidad.
 titulo y resumen (2 o 3 frases) en {idioma}.
 """ + FALTAS
 
@@ -131,7 +148,10 @@ def _limpia(datos) -> dict:
     return {"titulo": _texto(datos.get("titulo"), 80) or t("Mi serie"), "sinopsis": _texto(datos.get("sinopsis"), 1500),
             "idea": _texto(datos.get("idea"), 2000), "estilo": _texto(datos.get("estilo"), 300) or next(iter(ESTILOS.values())),
             "formato": formato if isinstance(formato, str) and formato in video.FORMATOS else "16:9",
-            "narrador": narrador, "personajes": personajes}
+            "narrador": narrador, "personajes": personajes,
+            "saga": [x for x in (_texto(c, MAX_LETRAS_SAGA) for c in datos.get("saga") or [] if isinstance(c, str))
+                     if x][:MAX_SAGA]
+            if isinstance(datos.get("saga"), list) else []}
 
 
 def _llano(texto) -> str:
@@ -202,7 +222,9 @@ def _estado(ep: Path, planos: int) -> str:
 
 def _episodios(carpeta: Path) -> list[dict]:
     lista = []
-    for archivo in sorted((carpeta / "episodios").glob("*/episodio.json")):
+    for archivo in sorted((carpeta / "episodios").glob("*/episodio.json"),  # por número: «100» no va tras «10»
+                          key=lambda a: (not a.parent.name.isdigit(), int(a.parent.name) if a.parent.name.isdigit()
+                                         else 0, a.parent.name)):
         try:
             e = json.loads(archivo.read_text(encoding="utf-8"))
             try:
@@ -233,7 +255,7 @@ def guion_grafico(episodio: str) -> list[dict]:
 
 def resumen(carpeta: Path, datos: dict) -> dict:
     return {"tipo": "serie", "nombre": carpeta.name, "carpeta": str(carpeta), "titulo": datos["titulo"],
-            "sinopsis": datos["sinopsis"], "formato": datos["formato"],
+            "sinopsis": datos["sinopsis"], "saga": datos["saga"], "formato": datos["formato"],
             "personajes": [{"nombre": p["nombre"], "personalidad": p["personalidad"], "voz": p["voz"],
                             "lamina": str(lamina(carpeta, p)) if lamina(carpeta, p).is_file() else ""}
                            for p in datos["personajes"]],
@@ -302,8 +324,14 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
     biblia: ya escrita (forma de ESQUEMA_SERIE) por quien maneja el estudio; entonces no se usa la IA de texto.
     voz: la del narrador; si es de ElevenLabs, los personajes también usan voces de ElevenLabs."""
     titulo, idea = _texto(titulo, 80), _texto(idea, 2000)
+    recortes = []
     if biblia is not None:
-        biblia = ia.de_fuera(biblia, ESQUEMA_SERIE, t("La biblia de la serie"))
+        biblia = ia.de_fuera(biblia, ESQUEMA_BIBLIA_FUERA, t("La biblia de la serie"))
+        plan = [c for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
+        if len(plan) > MAX_SAGA or any(len(c.strip()) > MAX_LETRAS_SAGA for c in plan):
+            recortes.append(t("El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho "
+                              "en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.",
+                              n=MAX_SAGA, letras=MAX_LETRAS_SAGA))
     elif not titulo and not idea:
         raise ValueError(t("Cuéntame de qué trata la serie."))
     if formato not in video.FORMATOS:
@@ -318,13 +346,23 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
                                f"Título: {titulo or '(elígelo tú)'}\nIdea: {idea or titulo}\nPersonajes: {cuantos}"
                                + (f"\nEstilo de dibujo: {estilo}" if estilo else "") + memoria.para("dibujos"),
                                ESQUEMA_SERIE)
+        # Un plan corto o con el último capítulo a medias es una respuesta cortada (la IA gratis corta las largas y la
+        # saga va al final): sin su cierre, el capítulo siguiente al plan empezaba otra saga sin acabar esta. Mejor sin
+        # plan (la serie sigue la historia, como las de antes), y dicho. A medias: sin punto donde los otros lo llevan
+        plan = [c.strip() for c in biblia.get("saga") or [] if isinstance(c, str) and c.strip()]
+        cerrado = [c.endswith((".", "!", "?", "…", "»", '"', "”", ")", "。")) for c in plan]
+        if plan and (len(plan) < 6 or not cerrado[-1] and sum(cerrado[:-1]) * 2 > len(plan) - 1):
+            biblia["saga"] = []
+            recortes.append(t("El plan de la saga llegó incompleto (menos de 6 capítulos o el último a medias; la IA "
+                              "gratis corta las respuestas largas): la serie se guardó sin plan y cada capítulo sigue "
+                              "la historia."))
     else:
         cuantos = MAX_PERSONAJES  # los que escribió el agente, con el tope de siempre
     crudos = [p for p in biblia["personajes"] if _texto(p.get("nombre"), 60)][:cuantos]
     if not crudos:
         raise RuntimeError(t("La IA no inventó ningún personaje. Inténtalo de nuevo."))
     datos = _limpia({"titulo": titulo or biblia["titulo"], "sinopsis": biblia["sinopsis"], "idea": idea,
-                     "estilo": estilo, "formato": formato, "personajes": crudos})
+                     "estilo": estilo, "formato": formato, "personajes": crudos, "saga": biblia.get("saga")})
     generos, voces_de_fuera = [str(p.get("genero", "")) for p in crudos], []
     if desde_prompt.es_eleven(voz):
         _asignar_eleven(datos["personajes"], generos, voz)
@@ -339,7 +377,7 @@ def crear_serie(titulo: str, idea: str, estilo: str = "", personajes: int = 3, f
         carpeta = base.with_name(f"{base.name}-{n}")
     (carpeta / "personajes").mkdir(parents=True)
     diseno.escribir_json(carpeta / "serie.json", datos)
-    avisos, faltan = voces_de_fuera, []
+    avisos, faltan = voces_de_fuera + recortes, []
     def dibujar(p):  # de este módulo: la actividad de la IA la apunta en «Dibujos animados» también desde un hilo
         return ia.imagen(_prompt_lamina(p, datos["estilo"]), *LAMINA, lamina(carpeta, p))
     # Gratis, de 3 en 3 (antes, una tras otra: hasta 6); de pago, una a una como siempre
@@ -483,8 +521,8 @@ def _dibujar(carpeta: Path, escena: dict, prompt: str, ancho: int, alto: int, de
                 raise
             sin_lamina["motivo"] = texto_de_error(error)
     hecho = ia.imagen(prompt, ancho, alto, destino)
-    if con_lamina and sin_lamina is not None:
-        sin_lamina.setdefault("planos", []).append(plano)
+    if con_lamina and sin_lamina is not None and plano not in sin_lamina.setdefault("planos", []):
+        sin_lamina["planos"].append(plano)
     return hecho
 
 
@@ -499,6 +537,42 @@ def _edicion(ep: Path, nombre: str) -> Path:
     except (OSError, ValueError, TypeError, KeyError):
         pass
     return edicion.nueva_carpeta(nombre)
+
+
+def _final(anteriores: list[dict], numero: int, cuantos: int = 6) -> str:
+    """Los últimos planos del capítulo de antes de `numero` (quién habla, qué dice y qué se ve), para que este retome
+    justo ahí: con el resumen solo, el capítulo siguiente empezaba en otro sitio. Sin capítulo anterior, "".
+    Si no caben, se quitan los primeros: el último plano es desde donde se retoma."""
+    previos = [e for e in anteriores if e["numero"] < numero]
+    if not previos:
+        return ""
+    ultimo = max(previos, key=lambda e: e["numero"])
+    try:
+        planos = _planos(_leer_guion(Path(ultimo["carpeta"]), ultimo["numero"]))
+    except ValueError:
+        return f"(el guion del capítulo {ultimo['numero']} no se pudo leer: sigue desde su resumen)"
+    lineas = [f"- {_texto(p.get('habla'), 60) or 'Narrador'}: «{_texto(p.get('texto'), 300)}» "
+              f"({_texto(p.get('descripcion'), 200)})" for p in planos[-cuantos:]]
+    while len(lineas) > 1 and len("\n".join(lineas)) > 2500:
+        lineas.pop(0)
+    return f"(del capítulo {ultimo['numero']})\n" + "\n".join(lineas)
+
+
+def _plan(datos: dict, numero: int, cerca: int | None = None) -> str:
+    """El plan de la saga con este capítulo marcado. El primero después del plan empieza la saga siguiente; los de
+    después la siguen (sin esto, cada uno empezaba otra). cerca: solo los capítulos a esa distancia de este (para la
+    IA gratis, que no admite pedidos largos)."""
+    saga = datos["saga"]
+    if not saga:
+        return "(sin plan: sigue la historia)"
+    lineas = [f"{'→' if i == numero else '-'} Capítulo {i}: {x}" for i, x in enumerate(saga, 1)
+              if cerca is None or abs(i - numero) <= cerca]
+    if numero == len(saga) + 1:
+        lineas.append(f"→ Capítulo {numero}: el plan ya terminó; empieza la saga siguiente sin repetir lo resuelto.")
+    elif numero > len(saga):
+        lineas.append(f"→ Capítulo {numero}: sigue la saga nueva que empezó en el capítulo {len(saga) + 1}, sin "
+                      "empezar otra ni repetir lo resuelto.")
+    return "\n".join(lineas)
 
 
 def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0,
@@ -530,16 +604,32 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
         else:
             aviso(t("La IA está escribiendo el capítulo {n}…", n=numero), 0.03)
             lista = "\n".join(f"- {p['nombre']}: {p['personalidad']}" for p in datos["personajes"])
-            antes = "\n".join(f"Capítulo {e['numero']}: {e['titulo']}. {e['resumen']}" for e in anteriores[-10:])
-            instrucciones = INSTRUCCIONES_EPISODIO
-            for clave, valor in (("{numero}", str(numero)), ("{titulo}", datos["titulo"]),
-                                 ("{sinopsis}", datos["sinopsis"]), ("{personajes}", lista),
-                                 ("{antes}", antes or "(es el primero)"),
-                                 ("{idioma}", IDIOMAS[desde_prompt.idioma_codigo(datos["narrador"])]),
-                                 ("{estilo}", datos["estilo"])):
-                instrucciones = instrucciones.replace(clave, valor)
-            guion = ia.texto_json(instrucciones, f"Idea para este capítulo: {_texto(idea, 2000) or 'sigue la historia'}"
-                                                 f"\nPlanos: unos {planos}." + memoria.para("dibujos"), ESQUEMA_EPISODIO)
+            # solo los de antes de este (al hacer uno que falta en medio, los de después no son «lo que pasó»)
+            previos = sorted((e for e in anteriores if e["numero"] < numero), key=lambda e: e["numero"])
+
+            def armar(cuantos=10, finales=6, cerca=None):
+                antes = "\n".join(f"Capítulo {e['numero']}: {e['titulo']}. {e['resumen']}" for e in previos[-cuantos:])
+                instrucciones = INSTRUCCIONES_EPISODIO
+                for clave, valor in (("{numero}", str(numero)), ("{titulo}", datos["titulo"]),
+                                     ("{sinopsis}", datos["sinopsis"]), ("{personajes}", lista),
+                                     ("{antes}", antes or "(es el primero)"),
+                                     ("{idioma}", IDIOMAS[desde_prompt.idioma_codigo(datos["narrador"])]),
+                                     ("{estilo}", datos["estilo"]),
+                                     # los últimos: lo que traen (textos de la IA o del usuario) no se vuelve a sustituir
+                                     ("{final}", _final(anteriores, numero, finales) or "(es el primero)"),
+                                     ("{saga}", _plan(datos, numero, cerca))):
+                    instrucciones = instrucciones.replace(clave, valor)
+                return instrucciones
+            pedido = (f"Idea para este capítulo: {_texto(idea, 2000) or 'sigue la historia'}\nPlanos: unos {planos}."
+                      + memoria.para("dibujos"))
+
+            def corto():  # la IA gratis sin clave no admite pedidos largos: menos pasado y solo el plan cercano
+                for medida in ((10, 6, None), (5, 4, 3), (3, 3, 2), (1, 2, 1)):
+                    if ia.cabe_gratis(instrucciones := armar(*medida), pedido, ESQUEMA_EPISODIO):
+                        break
+                return instrucciones, pedido
+            with ia.si_gratis(corto):
+                guion = ia.texto_json(armar(), pedido, ESQUEMA_EPISODIO)
         guion["planos"] = guion["planos"][:planos]  # nadie decide por su cuenta cuánto se gasta en imágenes y voces
         if not guion["planos"]:
             raise RuntimeError(t("La IA no escribió ningún plano. Inténtalo de nuevo."))
@@ -551,6 +641,8 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
         ep.mkdir(parents=True, exist_ok=True)
         for vieja in ep.glob("video_final_imagen_*.png"):  # un guion nuevo pide imágenes nuevas (si no, se reusarían)
             vieja.unlink()
+        if revision.apagada_ahora():  # el guion de un agente MCP: al rehacerlo tampoco se revisa (revision.apagada)
+            guion["sin_revision"] = True
         diseno.escribir_json(ep / "guion.json", guion)
     escenas = _escenas(datos, guion)
     if not escenas:
@@ -571,9 +663,23 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
         i = int(destino.stem.rsplit("_", 1)[1])
         return _dibujar(carpeta, escenas[i], prompt, ancho, alto, destino, sin_lamina, i + 1)
     try:
-        final = desde_prompt.montar({"escenas": escenas, "estilo_visual": datos["estilo"]}, ep, datos["formato"],
-                                    datos["narrador"], aviso, crear_imagen=crear_imagen, notas=notas, hablados=hechas,
-                                    pago=pago)
+        with revision.apagada(revision.apagada_ahora() or bool(guion.get("sin_revision"))):
+            # tu IA mira cada plano antes de animarlo; el que lleva la lámina se edita con ella, y eso puede cobrar.
+            # Si la llevó se mira ya dibujado: si la edición falla en ese plano, sale sin ella (y gratis)
+            gratis_con, gratis_sin = revision.imagenes_gratis(con_referencia=True), revision.imagenes_gratis()
+
+            def con_su_lamina(destino):
+                i = int(Path(destino).stem.rsplit("_", 1)[1])
+                ref = escenas[i]["ref"]
+                return bool(ref and lamina(carpeta, ref).is_file() and ia.puede_referencia()
+                            and i + 1 not in sin_lamina.get("planos", []))
+            revisado = revision.imagenes(
+                crear_imagen, notas, lambda d: gratis_con if con_su_lamina(d) else gratis_sin,
+                a_proposito=lambda d: ("Lleva aposta a los personajes de sus láminas de referencia, con su ropa, sus "
+                                       "colores y lo que lleven escrito: eso no es un fallo.") if con_su_lamina(d) else "")
+            final = desde_prompt.montar({"escenas": escenas, "estilo_visual": datos["estilo"]}, ep,
+                                        datos["formato"], datos["narrador"], aviso, crear_imagen=revisado,
+                                        notas=notas, hablados=hechas, pago=pago)
     except Exception as error:  # lo ya pagado no se pierde de vista (al rehacer, lo ya animado no se paga otra vez)
         desde_prompt.relanzar_con_gasto(error, notas, ep)
     if sin_lamina.get("planos"):  # una sola nota, en claro: el motivo es el mismo para todos

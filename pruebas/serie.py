@@ -10,7 +10,7 @@ os.environ.setdefault("RAFAGA_IDIOMA", "es")
 from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from motor import claves, desde_prompt, diseno, edicion, herramientas, ia, serie, video  # noqa: E402
+from motor import claves, desde_prompt, diseno, edicion, herramientas, ia, revision, serie, video  # noqa: E402
 
 diseno.asegurar_qt()
 app = QApplication.instance()
@@ -39,7 +39,10 @@ def pensar(instrucciones, pedido, esquema):
             {"nombre": "Kaito", "descripcion": "young swordsman, blue haori", "personalidad": "Callado", "genero": "hombre"},
             {"nombre": "Yara", "descripcion": "archer, red scarf", "personalidad": "Valiente", "genero": "mujer"},
             {"nombre": "Brutus", "descripcion": "giant, iron mask", "personalidad": "Cruel", "genero": "hombre"},
-            {"nombre": "Sobra", "descripcion": "x", "personalidad": "x", "genero": "otro"}]}
+            {"nombre": "Sobra", "descripcion": "x", "personalidad": "x", "genero": "otro"}],
+            "saga": ["Kaito llega al pueblo y descubre la traición.", "Yara le muestra el camino; Brutus ataca.",
+                     "  ", "Huyen al bosque y pierden a su guía.", "Brutus captura a Yara.",
+                     "Kaito entrena con el viejo maestro.", "El duelo final en la torre."]}
     return {"titulo": f"Capítulo de prueba {len(pedidos)}", "resumen": "Kaito encuentra a Yara.", "planos": [
         {"descripcion": "storm over a field", "personajes": [], "habla": "Narrador", "texto": "Llega la tormenta."},
         {"descripcion": "Kaito draws his sword", "personajes": ["kaito"], "habla": "Kaito", "texto": "Ya vienen."},
@@ -69,13 +72,17 @@ falla(serie.crear_serie, "X", "idea", formato="3:2")
 s = serie.crear_serie("", "Samurái caribeño", "Anime 90s (estilo samurái)", personajes=3)
 assert s["titulo"] == "La IA eligió" and [p["nombre"] for p in s["personajes"]] == ["Kaito", "Yara", "Brutus"]
 assert "Personajes: 3" in pedidos[-1][1] and "nunca sus personajes" in pedidos[-1][0]  # originales, no copias
+assert "saga: el plan de la primera saga" in pedidos[-1][0]  # cada capítulo sabe qué le toca dentro de la saga
+assert s["saga"] == ["Kaito llega al pueblo y descubre la traición.", "Yara le muestra el camino; Brutus ataca.",
+                     "Huyen al bosque y pierden a su guía.", "Brutus captura a Yara.",
+                     "Kaito entrena con el viejo maestro.", "El duelo final en la torre."], s["saga"]  # sin la vacía
 assert all(p["lamina"] and Path(p["lamina"]).is_file() for p in s["personajes"])
 assert all("character reference sheet" in i and "90s anime" in i for i in imagenes)
 voz = {p["nombre"]: p["voz"] for p in s["personajes"]}
 assert voz["Yara"] in ("es-DO-RamonaNeural", "es-MX-DaliaNeural", "es-ES-ElviraNeural")  # mujer, en español
 assert voz["Kaito"] != voz["Brutus"] and "Ramona" not in voz["Kaito"]  # cada hombre con su voz de hombre
 datos = json.loads((Path(s["carpeta"]) / "serie.json").read_text(encoding="utf-8"))
-assert datos["formato"] == "16:9" and datos["estilo"].startswith("90s anime")
+assert datos["formato"] == "16:9" and datos["estilo"].startswith("90s anime") and datos["saga"] == s["saga"]
 assert serie.crear_serie("Mi serie", "x", "watercolor storybook style", 1)["titulo"] == "Mi serie"  # estilo propio
 assert [x["titulo"] for x in serie.listar()] == ["Mi serie", "La IA eligió"]
 
@@ -83,6 +90,8 @@ assert [x["titulo"] for x in serie.listar()] == ["Mi serie", "La IA eligió"]
 imagenes.clear()
 e1 = serie.crear_episodio("La IA eligió", "Kaito conoce a Yara", planos=3)
 assert e1["titulo"] == "La IA eligió · Capítulo 1" and Path(e1["resultados"][0]["archivo"]).is_file()
+assert "→ Capítulo 1: Kaito llega al pueblo" in pedidos[-1][0] and "- Capítulo 2: Yara" in pedidos[-1][0]
+assert "Cómo terminó el capítulo anterior (sus últimos planos, en orden):\n(es el primero)" in pedidos[-1][0]
 assert len(imagenes) == len(voces) == 3  # tope de planos: el 4º no se hace
 assert voces == [datos["narrador"], voz["Kaito"], voz["Yara"]]
 # Las imágenes gratis se adelantan 3 a la vez (nubes.Adelantos): llegan en cualquier orden, se buscan por su plano
@@ -95,6 +104,10 @@ assert len(proyecto["clips"]) == 3 and proyecto["formato"] == "16:9"
 voces.clear()
 e2 = serie.crear_episodio(Path(s["carpeta"]).name, planos=12)
 assert "Capítulo 1: Capítulo de prueba" in pedidos[-1][0] and "sigue la historia" in pedidos[-1][1]
+# Retoma justo donde terminó el 1 (sus planos, no solo el resumen) y sabe que le toca el 2 del plan
+assert "- Kaito: «Ya vienen.» (Kaito draws his sword)\n- Yara: «Estoy lista.» (Yara aims)" in pedidos[-1][0]
+assert "→ Capítulo 2: Yara le muestra el camino" in pedidos[-1][0] and "- Capítulo 1: Kaito" in pedidos[-1][0]
+assert "El primer plano retoma justo donde terminó el" in pedidos[-1][0]
 assert e2["titulo"].endswith("Capítulo 2") and [e["numero"] for e in serie.listar()[1]["episodios"]] == [1, 2]
 # Rehacer el 1: el mismo guion y sin volver a pedir las imágenes que ya salieron
 antes, imagenes_antes = len(pedidos), len(imagenes)
@@ -174,7 +187,84 @@ biblia = {"titulo": "Escrita por Claude", "sinopsis": "s", "personajes": [
 s2 = serie.crear_serie("", "", biblia=biblia)
 assert len(pedidos) == antes and s2["titulo"] == "Escrita por Claude"
 assert len(s2["personajes"]) == serie.MAX_PERSONAJES  # el tope de siempre, aunque mande más
+assert s2["saga"] == []  # la biblia de un agente sin plan de saga sigue valiendo
+assert serie._plan({"saga": []}, 1) == "(sin plan: sigue la historia)"
+assert serie._plan({"saga": ["a", "b"]}, 3) == ("- Capítulo 1: a\n- Capítulo 2: b\n→ Capítulo 3: el plan ya terminó; "
+                                               "empieza la saga siguiente sin repetir lo resuelto.")
 falla(serie.crear_serie, "", "", biblia={"titulo": "sin personajes"})
+# La saga no es obligatoria ni para la IA de la app: la gratis corta las respuestas largas y la saga va al final
+assert "saga" in serie.ESQUEMA_SERIE["properties"] and "saga" not in serie.ESQUEMA_SERIE["required"]
+# Después del plan: el primero empieza la saga siguiente; los de después la siguen (no empieza otra cada vez)
+assert serie._plan({"saga": ["a", "b"]}, 4) == ("- Capítulo 1: a\n- Capítulo 2: b\n→ Capítulo 4: sigue la saga nueva "
+                                               "que empezó en el capítulo 3, sin empezar otra ni repetir lo resuelto.")
+assert serie._plan({"saga": list("abcdefgh")}, 5, cerca=1) == "- Capítulo 4: d\n→ Capítulo 5: e\n- Capítulo 6: f"
+# La saga de un agente en un solo texto: un capítulo por línea (por comas, cada trozo de frase era un capítulo). Lo
+# que pasa del tope se dice. En su carpeta: la página de las series, más abajo, cuenta las de arriba
+series_antes, serie.CARPETA = serie.CARPETA, tmp / "series_saga"
+s3 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga en texto",
+                                       "saga": "Llegan, se pelean y huyen.\nSe reconcilian, por fin."})
+assert s3["saga"] == ["Llegan, se pelean y huyen.", "Se reconcilian, por fin."]
+assert not any("plan de la saga" in a for a in s3["avisos"]), s3["avisos"]
+s4 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga larga", "saga": [f"Capítulo {i}" for i in range(20)]})
+assert len(s4["saga"]) == serie.MAX_SAGA and any("12 primeros capítulos" in a for a in s4["avisos"]), s4["avisos"]
+# La IA de la app con la respuesta cortada a mitad del plan (la gratis corta las largas): sin plan, no uno roto que
+# empezaba otra saga sin cerrar esta (un plan en un solo texto se parte por líneas en ia._normalizar: pruebas/textos)
+texto_antes = ia.texto_json
+for saga in (["Uno.", "Dos.", "Tres."], [f"Paso {i}." for i in range(1, 7)] + ["Kaito descubre que la esp"]):
+    ia.texto_json = lambda i, p, e, saga=saga, **k: {**pensar(i, p, e), "saga": saga}
+    try:
+        hecha = serie.crear_serie("Cortada", "idea")
+    finally:
+        ia.texto_json = texto_antes
+    assert hecha["saga"] == [] and any("llegó incompleto" in a for a in hecha["avisos"]), hecha
+# Un plan entero escrito sin puntos finales (pasa) se queda: solo falta el punto al último si los otros lo llevan
+sin_puntos = [f"Paso {i}" for i in range(1, 7)]
+ia.texto_json = lambda i, p, e, **k: {**pensar(i, p, e), "saga": sin_puntos}
+try:
+    hecha = serie.crear_serie("Sin puntos", "idea")
+finally:
+    ia.texto_json = texto_antes
+assert hecha["saga"] == sin_puntos and not any("llegó incompleto" in a for a in hecha["avisos"]), hecha
+# Los capítulos en orden de número: «100» no va entre «10» y «11» (el 101 retomaba desde el 99)
+orden = tmp / "orden"
+for n in (2, 10, 100, 11, 99):
+    (orden / "episodios" / f"{n:02d}").mkdir(parents=True)
+    diseno.escribir_json(orden / "episodios" / f"{n:02d}" / "episodio.json", {"titulo": f"C{n}", "resumen": "r"})
+    diseno.escribir_json(orden / "episodios" / f"{n:02d}" / "guion.json", {"titulo": "t", "resumen": "r", "planos": [
+        {"descripcion": f"plano final del {n}", "personajes": [], "habla": "Narrador", "texto": f"Fin del {n}."}]})
+lista = serie._episodios(orden)
+assert [e["numero"] for e in lista] == [2, 10, 11, 99, 100], lista
+final = serie._final(lista, 101)
+assert final.startswith("(del capítulo 100)\n") and "Fin del 100." in final and "Fin del 99." not in final, final
+assert "Fin del 11." in serie._final(lista, 12)  # con un hueco, el de número más alto de antes, con su número
+(orden / "episodios" / "100" / "guion.json").write_text("{roto", encoding="utf-8")
+assert serie._final(lista, 101) == "(el guion del capítulo 100 no se pudo leer: sigue desde su resumen)"
+assert serie._final(lista, 2) == ""  # el primero: «(es el primero)» lo pone quien lo usa
+# Si se pasa de 2.500 letras, se pierden los planos más antiguos: el último es desde donde se retoma
+largos = [{"descripcion": "d" * 200, "personajes": [], "habla": "Narrador", "texto": f"{i} " + "t" * 290}
+          for i in range(6)]
+diseno.escribir_json(orden / "episodios" / "99" / "guion.json", {"titulo": "t", "resumen": "r", "planos": largos})
+final = serie._final(lista, 100)
+assert len(final) <= 2500 + 30 and "5 ttt" in final and "0 ttt" not in final, len(final)
+# Con la IA gratis sin clave (unas 15.000 letras por pedido) se le manda un pedido más corto: menos pasado y solo el
+# plan de cerca. Las demás IA reciben el entero
+cortos, cabe_real, texto_real = [], ia.cabe_gratis, ia.texto_json
+ia.cabe_gratis = lambda instrucciones, pedido, esquema: "- Capítulo 1:" not in instrucciones  # solo el más corto
+ia.texto_json = lambda i, p, e, **k: cortos.append((i, ia._CORTO.get()())) or pensar(i, p, e)
+s5 = serie.crear_serie("", "", biblia={**biblia, "titulo": "Saga corta", "saga": [f"Paso {i}." for i in range(1, 9)]})
+try:
+    for _ in range(5):
+        serie.crear_episodio("Saga corta", guion={"titulo": "Hecho", "resumen": "r", "planos": [  # 5 ya hechos
+            {"descripcion": "P0 runs", "personajes": ["P0"], "habla": "P0", "texto": "¡Vamos!"}]})
+    serie.crear_episodio("Saga corta", planos=2)  # el 6.º lo escribe la IA
+finally:
+    ia.cabe_gratis, ia.texto_json = cabe_real, texto_real
+    serie.CARPETA = series_antes
+entera, (corta, _) = cortos[-1][0], cortos[-1][1]
+assert "- Capítulo 1: Paso 1." in entera and "→ Capítulo 6: Paso 6." in entera
+assert "- Capítulo 1: Paso 1." not in corta and "- Capítulo 5: Paso 5.\n→ Capítulo 6: Paso 6.\n- Capítulo 7: Paso 7." \
+    in corta and len(corta) < len(entera), corta
+antes = len(pedidos)  # el capítulo del agente, sin pedir nada a la IA de la app
 cap = {"titulo": "Uno", "resumen": "r", "planos": [
     {"descripcion": "P0 runs", "personajes": ["P0"], "habla": "P0", "texto": "¡Vamos!"}]}
 e = serie.crear_episodio("Escrita por Claude", guion=cap)
@@ -183,7 +273,14 @@ assert json.loads((Path(e["carpeta"]) / "guion.json").read_text(encoding="utf-8"
 imagenes.clear()
 serie.crear_episodio("Escrita por Claude", numero=1, guion={**cap, "titulo": "Uno bis"})  # reescribe el 1
 assert len(imagenes) == 1  # guion nuevo: imagen nueva (no la del guion anterior)
+assert "sin_revision" not in json.loads((Path(e["carpeta"]) / "guion.json").read_text(encoding="utf-8"))
+# El guion que trae un agente por MCP (con la revisión apagada) queda apuntado: al rehacer el capítulo tampoco se
+# manda a la IA de texto de la app (se le prometió); el que escribe la app no lleva esa marca
+with revision.apagada():
+    serie.crear_episodio("Escrita por Claude", numero=1, guion={**cap, "titulo": "Uno MCP"})
+assert json.loads((Path(e["carpeta"]) / "guion.json").read_text(encoding="utf-8"))["sin_revision"] is True
 falla(serie.crear_episodio, "Escrita por Claude", guion={"planos": "no"})
+
 
 # ---------- Video animado con voz (Gemini Omni), sin red ----------
 assert claves.elegir_modelo_video_voz(["models/gemini-2.5-pro", "models/veo-3.1"]) is None
@@ -590,6 +687,62 @@ try:
     assert escenas[2]["voz"] == datos["narrador"] and "Characters" not in escenas[2]["imagen"]  # nadie inventado
 finally:
     serie.CARPETA = carpeta_real
+# ---------- Con tu IA que ve: cada plano se mira antes de animarlo ----------
+# El plano sin personaje se rehace gratis; el que lleva la lámina se edita con ella, y esa edición cobra: se dice, sin
+# gastar otra. El capítulo que escribió un agente MCP no se mira, tampoco al rehacerlo desde la app
+miradas, editados, aposta = [], [], []
+
+
+def pensar_y_mirar(instrucciones, pedido, esquema, **k):
+    if esquema is not revision.ESQUEMA:
+        return pensar(instrucciones, pedido, esquema)
+    texto = pedido[0]["text"] if isinstance(pedido, list) else pedido
+    miradas.append(texto)
+    aposta.append(("Kaito draws his sword" in texto, "láminas de referencia" in instrucciones))
+    primera = sum(texto == m for m in miradas) == 1
+    if primera and ("storm over a field" in texto or "Kaito draws his sword" in texto):
+        return {"bien": False, "problema": "letras raras", "arreglo": "no text"}
+    return {"bien": True, "problema": "", "arreglo": ""}
+
+
+reales_revision = (ia.texto_json, ia.ortografia, ia.puede_referencia, ia.imagen_con_producto, ia.imagen)
+ia.texto_json, ia.ortografia, ia.puede_referencia = pensar_y_mirar, lambda textos, *a, **k: list(textos), lambda: True
+ia.imagen = dibujar
+ia.imagen_con_producto = lambda p, ref, w, h, d, **k: editados.append(p) or dibujar(p, w, h, d)
+claves.guardar({"proveedor": "anthropic", "clave": "sk-ant-api03-" + "a" * 40, "usos": ["texto"]})
+claves.elegir_por_defecto("texto", "anthropic")
+try:
+    assert revision.activa()
+    imagenes.clear()
+    e3 = serie.crear_episodio("La IA eligió", planos=3)
+    fotos = [m for m in miradas if m.startswith("Se pidió esta imagen")]
+    assert len(fotos) == 4 and any(m.startswith("Video de") for m in miradas), miradas  # 3 planos, 1 rehecho
+    assert sum(p.startswith("no text. storm over a field") for p in imagenes) == 1, imagenes  # gratis: rehecho
+    assert len(editados) == 2 and not any(p.startswith("no text") for p in editados), editados  # con lámina: no
+    assert any("la imagen de la escena 1 (letras raras) y se rehízo gratis" in a for a in e3["avisos"]), e3["avisos"]
+    assert any("la imagen de la escena 2 (letras raras). No se rehízo porque tu IA de imágenes cobra" in a
+               for a in e3["avisos"]), e3["avisos"]
+    assert not list(Path(e3["carpeta"]).glob(".revision*"))
+    assert (True, True) in aposta and (False, True) in aposta  # con lámina: lo que lleva escrito no es un fallo
+    # La edición con la lámina falla en el plano de Kaito: sale sin ella, con la IA de imágenes gratis, así que se
+    # rehace y no se dice que lleva la lámina; la nota de los planos sin lámina lo dice una vez (al rehacerlo se
+    # dibujaba otra vez y salía repetido)
+    miradas.clear()
+    aposta.clear()
+    ia.imagen_con_producto = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("402 sin saldo"))
+    e4 = serie.crear_episodio("La IA eligió", planos=3)
+    assert any("la imagen de la escena 2 (letras raras) y se rehízo gratis" in a for a in e4["avisos"]), e4["avisos"]
+    assert any("falló (402 sin saldo): 2, 3. Los personajes" in a for a in e4["avisos"]), e4["avisos"]
+    assert not any(con for _, con in aposta), aposta
+    # El capítulo del agente (guion.json con su marca), rehecho desde la app sin guion: ni una mirada
+    miradas.clear()
+    (Path(e["carpeta"]) / "video_final_imagen_00.png").unlink()
+    serie.crear_episodio("Escrita por Claude", numero=1)
+    assert not miradas, miradas
+finally:
+    ia.texto_json, ia.ortografia, ia.puede_referencia, ia.imagen_con_producto, ia.imagen = reales_revision
+    claves.borrar("anthropic")
+assert not revision.activa()
 # Los géneros y estilos que escribe la IA, al de la lista si es uno solo y palabras enteras
 from motor import musica  # noqa: E402
 assert herramientas._de_la_lista("bachata", musica.GENEROS) == "Bachata"

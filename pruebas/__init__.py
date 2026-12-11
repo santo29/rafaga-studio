@@ -33,3 +33,7 @@ guardia.ARCHIVO = _tmp / "guardia.json"
 # IA» como gasto de verdad, ni un «sin saldo» de prueba avisar al dueño antes de sus trabajos
 actividad.ARCHIVO = _tmp / "actividad.json"
 claves.CONEXIONES = _tmp / "conexiones.json"
+# Y nunca las claves ni los ajustes de verdad (datos/claves.json existe si se usó la app desde aquí): 11 pruebas no los
+# apartaban, y con ellos el resultado dependía de qué IA tenía conectada el dueño y de sus ajustes, no de los de fábrica
+# (la red ya estaba cortada: ninguna clave salía). Cada prueba que necesita claves guarda las suyas, de mentira, aquí
+claves.ARCHIVO, claves.AJUSTES = _tmp / "claves.json", _tmp / "ajustes.json"

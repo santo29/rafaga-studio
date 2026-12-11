@@ -150,8 +150,12 @@ def conversacion(*mejoras) -> dict:
 
 abrir_openai, imagen_real = openai.OpenAI, ia.imagen
 openai.OpenAI, ia.imagen = OpenAIFalso, imagen
+# La conversación tal como fue, sin la revisión con la IA que ve (motor/revision.py, que llegó después): se mide al final
+claves.elegir_por_defecto("revisar_con_ia", False)
 try:
     vueltas = [conversacion(*MEJORAS[:n]) for n in range(len(MEJORAS) + 1)]  # antes y cada mejora sumada
+    claves.elegir_por_defecto("revisar_con_ia", True)
+    revisada = conversacion(*MEJORAS)
 finally:
     openai.OpenAI, ia.imagen = abrir_openai, imagen_real
 antes, despues = vueltas[0], vueltas[-1]
@@ -176,4 +180,9 @@ assert despues["total"] < antes["total"] * 0.6 and despues["final"] < antes["fin
 for vez in vueltas:
     d = vez["diseno"]
     assert d["fondo"]["tipo"] == "imagen" and not [c for c in d["capas"] if c["tipo"] == "imagen"], d
+# Con la revisión encendida, como viene de fábrica: la IA que ve es Gemini, que ya se sabe sin saldo, así que ni se le
+# pregunta (ni una espera) y el trabajo no tarda más; sin ella, la revisión no pasa a Groq, que no ve fotos
+assert revisada["gemini"] == 0 and abs(revisada["total"] - despues["total"]) < 1, (revisada, despues)
+# solo el aviso de que va sin revisar (y por qué), que el Director lee en la respuesta de su herramienta
+assert 0 < revisada["tokens"] - despues["tokens"] < 100, (revisada["tokens"], despues["tokens"])
 print("Pruebas de rapidez del Director pasadas.")

@@ -56,15 +56,25 @@ def escribir(archivo: Path, audio: np.ndarray) -> Path:
 def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_entrada=None,
            aviso: Callable[[str, float], None] = lambda t, f: None) -> Path:
     """Reproduce la pista por los audífonos y graba el micrófono a la vez. Corrige el retraso de la tarjeta de sonido.
-    dispositivo_entrada: el nombre del micrófono elegido, o None para el que funciona (el de Windows por defecto, o
-    otro si ese está silenciado: con el del portátil silenciado se grababa silencio)."""
+    dispositivo_entrada: el micrófono elegido, (nombre, cuál de los que se llaman igual) o su nombre, o None para el
+    que funciona (el de Windows por defecto, o otro si ese está silenciado: con el del portátil silenciado se grababa
+    silencio)."""
     import sounddevice as sd
 
     from . import voz
     if dispositivo_entrada is None:
-        dispositivo_entrada, _ = voz.elegir_micro()
+        try:
+            dispositivo_entrada, _ = voz.elegir_micro()
+        except voz.MicroSilenciado:  # el texto del chat de voz habla de «Hablar»: aquí el botón es «Grabar»
+            raise voz.MicroSilenciado(t(
+                "Tu micrófono está silenciado o bloqueado en Windows y no hay otro que funcione. Actívalo (tecla del "
+                "micrófono del portátil, o Configuración › Sonido › Entrada y Privacidad › Micrófono) y pulsa «Grabar» "
+                "otra vez.")) from None
+        elegido = None
     else:
-        nombre, dispositivo_entrada = dispositivo_entrada, voz.indice_micro(dispositivo_entrada)
+        elegido = dispositivo_entrada  # (nombre, cuál de los que se llaman igual), o solo el nombre
+        nombre, cual = elegido if isinstance(elegido, (tuple, list)) else (elegido, 0)
+        dispositivo_entrada = voz.indice_micro(nombre, cual)
         if dispositivo_entrada is None:
             raise RuntimeError(t("El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.", micro=nombre))
     beat = leer(pista).T  # (muestras, canales)
@@ -80,13 +90,29 @@ def grabar(pista: Path, destino: Path, detener: threading.Event, dispositivo_ent
         if pos[0] >= total or detener.is_set():
             raise sd.CallbackStop
 
-    with voz.micro_abierto(), sd.Stream(samplerate=SR, channels=(1, 2), dtype="float32", callback=callback,
-                                        device=(dispositivo_entrada, None)) as flujo:
-        retraso = flujo.latency[0] + flujo.latency[1]
-        while flujo.active:
-            aviso(f"🔴 {t('Grabando… {s:.1f} s de {total:.0f} s', s=pos[0] / SR, total=total / SR)}",
-                  min(pos[0] / total, 1))
-            time.sleep(0.2)
+    for intento in range(2):
+        with voz.micro_abierto():
+            try:
+                flujo = sd.Stream(samplerate=SR, channels=(1, 2), dtype="float32", callback=callback,
+                                  device=(dispositivo_entrada, None))
+            except (sd.PortAudioError, ValueError) as error:
+                fallo = error
+            else:
+                with flujo:
+                    retraso = flujo.latency[0] + flujo.latency[1]
+                    while flujo.active:
+                        aviso(f"🔴 {t('Grabando… {s:.1f} s de {total:.0f} s', s=pos[0] / SR, total=total / SR)}",
+                              min(pos[0] / total, 1))
+                        time.sleep(0.2)
+                break
+        # PortAudio lee la lista al abrir la app: uno desenchufado después sigue en ella, con su número viejo
+        if elegido is None or intento or not voz._rehacer_lista():
+            raise RuntimeError(t("No encuentro un micrófono que funcione: conéctalo o actívalo en Windows ({error}).",
+                                 error=fallo)) from fallo
+        dispositivo_entrada = voz.indice_micro(nombre, cual)
+        if dispositivo_entrada is None:
+            raise RuntimeError(t("El micrófono «{micro}» ya no está conectado: conéctalo o elige otro.",
+                                 micro=nombre)) from fallo
     voz = np.concatenate(grabado) if grabado else np.zeros(1, np.float32)
     voz = voz[int(retraso * SR):]  # lo grabado llega tarde por la latencia de entrada + salida
     return escribir(destino, np.stack([voz, voz]))

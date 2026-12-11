@@ -261,9 +261,11 @@ def _normalizar(datos, esquema: dict):
     if tipo == "string" and isinstance(datos, (dict, list)):  # p. ej. los argumentos del Director como objeto
         return json.dumps(datos, ensure_ascii=False)
     if tipo == "array" and isinstance(datos, str) and esquema.get("items", {}).get("type") == "string":
-        # Por comas; por espacios solo si todo son #hashtags: «Instagram Reels, YouTube Shorts» no se parte en cuatro
-        trozos = []
-        for parte in re.split(r"\s*,\s*", datos.strip()):
+        # Por líneas si las trae (un plan escrito en un texto: las comas son de cada frase); si no, por comas; por
+        # espacios solo si todo son #hashtags: «Instagram Reels, YouTube Shorts» no se parte en cuatro
+        texto, trozos = datos.strip(), []
+        for parte in texto.splitlines() if "\n" in texto else re.split(r"\s*,\s*", texto):
+            parte = parte.strip()
             palabras = parte.split()
             trozos += palabras if palabras and all(p.startswith("#") for p in palabras) else [parte] if parte else []
         return trozos

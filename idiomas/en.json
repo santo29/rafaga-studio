@@ -1844,5 +1844,7 @@
  "el servicio no dio una imagen nueva": "the service did not return a new image",
  "El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.": "The saga plan was saved with its first {n} chapters and at most {letras} characters each; the rest is not used, and the chapter after the plan starts a new saga.",
  "No hay dónde sonar la pista: conecta o activa unos audífonos o altavoces en Windows.": "There is nowhere to play the track: connect or turn on headphones or speakers in Windows.",
- "El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la historia.": "The saga plan came back broken (the answer was cut off, or it came as a single text instead of one chapter per element): the series was saved without a plan and each chapter follows the story."
+ "El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la historia.": "The saga plan came back broken (the answer was cut off, or it came as a single text instead of one chapter per element): the series was saved without a plan and each chapter follows the story.",
+ "El plano {n} ya está dibujado, pero el capítulo no se pudo montar ({causa}). Pulsa «Dibujar lo que falta» para terminarlo sin volver a dibujar ese plano.": "Shot {n} is already drawn, but the chapter could not be put together ({causa}). Press “Draw what's missing” to finish it without drawing that shot again.",
+ "Falta montar el video": "Video not put together yet"
 }

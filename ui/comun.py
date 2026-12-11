@@ -1071,9 +1071,14 @@ class PaginaTrabajo(QWidget):
         IA), lo pregunta antes con lo más que puede costar, todo en una sola pregunta. True si se puede seguir."""
         from motor import director, ia, nube, nubes, serie
         pago = ia.video_de_pago(un_clip=funcion is desde_prompt.animar_imagen)  # una foto con Gemini: la anima Gemini
-        unico = funcion in (desde_prompt.animar_imagen, serie.rehacer_plano)  # un solo clip
+        unico = funcion is desde_prompt.animar_imagen  # un solo clip
         nombre = self._herramienta(funcion)  # las que no animan escenas (canción, shorts…) cuentan 0 clips
-        clips = (1 if unico else director.clips(nombre, datos)) if pago and (unico or nombre) else 0
+        if funcion is serie.rehacer_plano:  # el plano, y los que otro rehacer dejó sin montar
+            ep = Path(datos["episodio"])
+            clips = min(desde_prompt.MAX_CLIPS_PAGO, serie.por_hacer(ep.parent.parent.name, ep.name,
+                                                                     int(datos["i"]))[1]) if pago else 0
+        else:
+            clips = (1 if unico else director.clips(nombre, datos)) if pago and (unico or nombre) else 0
         mudos = clips * ia.precio_video(pago) if clips else 0.0
         # escenas que hablan (de pago); pedido «sin narración», ninguna: ni se preguntan
         if funcion is desde_prompt.generar and datos.get("animado") is True and \
@@ -1168,7 +1173,7 @@ class PaginaTrabajo(QWidget):
                     or not self._voz_del_trabajo(funcion, nombre, datos):
                 return False
             # Todas sus escenas, sin el tope de clips de pago (director.clips): tu nube Modal no lo tiene, solo su cupo
-            avisos = claves.antes_de(usos, director.FOTOS[nombre](datos) if nombre in director.ANIMAN else 0)
+            avisos = claves.antes_de(usos, director.a_animar(nombre, datos))
             if director.narra(nombre, datos) and desde_prompt.es_eleven(datos.get("voz")):
                 avisos.append(t("Voz de ElevenLabs: {costo} de tu cuenta.", costo=director.texto_costo_voz(nombre, datos)))
         self.antes.setText("\n".join(f"⚠️ {a}" for a in avisos))

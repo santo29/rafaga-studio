@@ -39,6 +39,13 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 ### Fixed
 
+- Mini series: if putting a chapter together fails partway (after "Redo shot" or "Draw what's missing"), or the
+  app is closed meanwhile, the chapter shows "Video not put together yet" and "Draw what's missing" finishes it
+  without drawing again what is already drawn; a scene left half written is made again. It showed as ready with
+  the old video, and only another redo (one more image) fixed it.
+- Mini series: "Draw what's missing" asks for the price of what is left in that chapter: the drawings it lacks
+  and the paid clips of the shots that are not finished. It quoted 40 images every time, even with nothing left
+  to draw. "Redo shot" also counts the clips and voices of shots an earlier redo left unfinished.
 - The Director's voice chat said the microphone was muted while video editing recorded fine. It always used
   the microphone that was the Windows default when the app opened, and on a PC where that one (the laptop's)
   is muted while a headset is on, it never tried the headset. Now it uses the current Windows default

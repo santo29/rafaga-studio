@@ -531,8 +531,8 @@ FOTOS = {"crear_diseno": lambda a: diseno_ia.MAX_FOTOS,
          "crear_video_musical": lambda a: video_musical.MAX_ESCENAS,
          "crear_serie": lambda a: _numero(a.get("personajes"), 3, 1, serie.MAX_PERSONAJES),
          # rehacer (numero): se dibujan los planos que falten de su guion guardado, no los que diga «planos»
-         "crear_episodio": lambda a: serie.MAX_PLANOS if a.get("numero") else _numero(a.get("planos"), 12, 3,
-                                                                                     serie.MAX_PLANOS),
+         "crear_episodio": lambda a: serie.por_hacer(_de_serie(a), _numero(a.get("numero"), 0, 0, 999))[0]
+         if _rehace("crear_episodio", a) else _numero(a.get("planos"), 12, 3, serie.MAX_PLANOS),
          "crear_anuncios": lambda a: _numero(a.get("variantes"), 3, 1, 6) * (
              max(3, round(_numero(a.get("segundos"), 25, 10, 90) / 5)) + 2)}
 ANIMAN = {"crear_video", "crear_anuncios", "crear_episodio", "crear_video_musical"}  # animan escenas con IA de video
@@ -545,7 +545,20 @@ def clips(nombre: str, args: dict) -> int:
         return 0
     if _solo_anima(args):
         return 1
-    return min(desde_prompt.MAX_CLIPS_PAGO, FOTOS[nombre](args))
+    return min(desde_prompt.MAX_CLIPS_PAGO, a_animar(nombre, args))
+
+
+def a_animar(nombre: str, args: dict) -> int:
+    """Cuántas escenas anima como mucho, sin el tope de clips de pago: una por imagen. Rehacer un capítulo (sin un
+    guion nuevo) anima solo los planos que no se quedan como estaban (serie.por_hacer)."""
+    if _rehace(nombre, args):
+        return serie.por_hacer(_de_serie(args), _numero(args.get("numero"), 0, 0, 999))[1]
+    return FOTOS[nombre](args) if nombre in ANIMAN else 0
+
+
+def _rehace(nombre: str, args: dict) -> bool:
+    """crear_episodio sobre un capítulo ya escrito, sin guion nuevo: solo hace lo que le falte (serie.por_hacer)."""
+    return nombre == "crear_episodio" and bool(args.get("numero")) and args.get("guion") is None
 
 
 # Las que eligen la voz que narra (ver elegir_voz); un capítulo usa las voces que le quedaron a su serie al crearla
@@ -693,11 +706,11 @@ def usos(nombre: str, args: dict) -> list[str]:
     lista = []
     if nombre in CON_TEXTO and not any(args.get(k) for k in OCULTOS) and not _solo_anima(args):
         lista.append("texto")
-    if nombre in FOTOS:
+    if nombre in FOTOS and not (_rehace(nombre, args) and not FOTOS[nombre](args)):
         lista.append("imagen")
     if nombre == "crear_cancion":
         lista.append("musica")
-    if nombre in ANIMAN:
+    if nombre in ANIMAN and not (_rehace(nombre, args) and not a_animar(nombre, args)):
         lista.append("video")
     if narra(nombre, args):
         lista.append("voz")

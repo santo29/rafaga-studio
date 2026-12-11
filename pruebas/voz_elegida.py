@@ -648,11 +648,28 @@ try:
     (ep_uno / "episodio.json").write_text("{}", encoding="utf-8")
     uno = {"serie_nombre": r["nombre"], "numero": 1}
     assert serie.letras_capitulo(r["nombre"], 12, 1) == len("Uno dos tres") + len("Cuatro cinco")
+    # Un plano montado con su dibujo no se vuelve a narrar: no se cuenta
+    dibujo0, escena0 = ep_uno / "video_final_imagen_00.png", ep_uno / "video_final_escena_00.mp4"
+    dibujo0.write_bytes(b"x")
+    escena0.write_bytes(b"x")
+    assert serie.letras_capitulo(r["nombre"], 12, 1) == len("Cuatro cinco")
+    dibujo0.unlink()
+    escena0.unlink()
     audio = ep_uno / "video_final_voz_00.mp3"
     audio.write_bytes(b"x")
     audio.with_suffix(".json").write_text(json.dumps({"para": ["Uno dos tres", BELLA, 1.0], "palabras": []}), encoding="utf-8")
     assert serie.letras_capitulo(r["nombre"], 12, 1) == len("Cuatro cinco")
+    # El plano 1 sin su escena (otro rehacer lo dejó sin montar): rehacer el 0 también lo narra
+    assert serie.letras_plano(str(ep_uno), 0) == len("Cuatro cinco") == serie.letras_plano(str(ep_uno), 1)
+    (ep_uno / "video_final_escena_01.mp4").write_bytes(b"x")
     assert serie.letras_plano(str(ep_uno), 0) == 0 and serie.letras_plano(str(ep_uno), 1) == len("Cuatro cinco")
+    # Su escena más vieja que su dibujo: se monta y se narra otra vez, así que se cuenta
+    dibujo1 = ep_uno / "video_final_imagen_01.png"
+    dibujo1.write_bytes(b"x")
+    viejo = dibujo1.stat().st_mtime - 60
+    os.utime(ep_uno / "video_final_escena_01.mp4", (viejo, viejo))
+    assert serie.letras_plano(str(ep_uno), 0) == len("Cuatro cinco")
+    dibujo1.unlink()
     assert serie.letras_plano(str(ep_uno), 99) == 0 and director.costo_voz("crear_episodio", uno) > 0
     audio2 = ep_uno / "video_final_voz_01.mp3"
     audio2.write_bytes(b"x")

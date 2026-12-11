@@ -1845,5 +1845,7 @@
  "el servicio no dio una imagen nueva": "o serviço não devolveu uma imagem nova",
  "El plan de la saga se guardó con sus {n} primeros capítulos y {letras} letras como mucho en cada uno; lo demás no se usa, y el capítulo siguiente al plan empieza una saga nueva.": "O plano da saga foi salvo com seus {n} primeiros capítulos e no máximo {letras} letras em cada um; o resto não é usado, e o capítulo seguinte ao plano começa uma saga nova.",
  "No hay dónde sonar la pista: conecta o activa unos audífonos o altavoces en Windows.": "Não há onde tocar a faixa: conecte ou ative fones de ouvido ou alto-falantes no Windows.",
- "El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la historia.": "O plano da saga chegou quebrado (a resposta foi cortada, ou veio num só texto e não com um capítulo por elemento): a série foi salva sem plano e cada capítulo segue a história."
+ "El plan de la saga llegó roto (la respuesta se cortó, o vino en un solo texto y no con un capítulo por elemento): la serie se guardó sin plan y cada capítulo sigue la historia.": "O plano da saga chegou quebrado (a resposta foi cortada, ou veio num só texto e não com um capítulo por elemento): a série foi salva sem plano e cada capítulo segue a história.",
+ "El plano {n} ya está dibujado, pero el capítulo no se pudo montar ({causa}). Pulsa «Dibujar lo que falta» para terminarlo sin volver a dibujar ese plano.": "O plano {n} já está desenhado, mas o capítulo não pôde ser montado ({causa}). Clique em “Desenhar o que falta” para terminá-lo sem desenhar esse plano de novo.",
+ "Falta montar el video": "Falta montar o vídeo"
 }

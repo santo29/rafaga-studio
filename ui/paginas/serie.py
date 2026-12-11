@@ -253,7 +253,8 @@ class PaginaSerie(PaginaTrabajo):
         for e in s["episodios"]:
             texto = t("Capítulo {n}: {titulo}", n=e["numero"], titulo=e["titulo"])
             self.capitulos.addItem(QListWidgetItem(QIcon(e["miniatura"]), texto + (
-                f"  ·  {estados[e['estado']]}" if e["estado"] in estados else "")))
+                f"  ·  {t('Falta montar el video') if e.get('por_montar') else estados[e['estado']]}"
+                if e["estado"] in estados else "")))
         self.capitulos.setCurrentRow(next((n for n, e in enumerate(s["episodios"])
                                            if e["carpeta"] == self.capitulo_elegido), -1))
         self.capitulos.blockSignals(False)
@@ -343,7 +344,7 @@ class PaginaSerie(PaginaTrabajo):
             alto = max(alto, vineta.sizeHint().height())  # la tira todavía no las cuenta: Qt las muestra después
         self.tablero.addStretch()
         self.tira.setFixedHeight(alto + self.tira.horizontalScrollBar().sizeHint().height())
-        self.rehacer_btn.setEnabled(any(not p["imagen"] for p in planos))
+        self.rehacer_btn.setEnabled(e["estado"] == "incompleto" or any(not p["imagen"] for p in planos))
         hay_video = Path(e["video"]).is_file()  # «Sin dibujos»: no hay video
         self.reproductor.setVisible(hay_video)
         if hay_video:

@@ -10,7 +10,8 @@ os.environ.setdefault("RAFAGA_IDIOMA", "es")
 from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from motor import claves, desde_prompt, diseno, edicion, herramientas, ia, revision, serie, video  # noqa: E402
+from motor import (claves, desde_prompt, director, diseno, edicion, herramientas, ia, revision,  # noqa: E402
+                   serie, video)
 
 diseno.asegurar_qt()
 app = QApplication.instance()
@@ -236,6 +237,12 @@ for saga, cortar, queda in ((["Uno.", "Dos.", "Tres."], True, False),
                               "derrota a Brutus y libera a Yara."], False, False),  # solo el último cierra la frase
                             (["Kaito llega", "Yara traiciona.", "Brutus ataca", "Final."], False,
                              True),  # con puntos sueltos: no es una frase partida
+                            (["Kaito llega al pueblo", "Yara lo traiciona", "¿Quién lo vigila?"], False, True),
+                            (["Kaito arrives", "Yara betrays him", "A new enemy rises..."], False, True),  # títulos
+                            (["Kaito llega al pueblo y conoce a Yara", "pero ella lo traiciona",
+                              "Brutus lo captura. ¿Podrá escapar?"], False, False),  # un solo texto con su gancho
+                            (["Kaito llega", "Yara lo traiciona", "Brutus lo captura", "¿podrá escapar?"], False,
+                             False),
                             (["Kaito llega al pueblo. Yara lo traiciona. Brutus ataca. Huyen al bosque."], False,
                              False),  # la saga entera en un solo texto: un solo «capítulo»
                             (["El iPhone de Ana desaparece en la escuela.", "iPhone despierta en casa de Leo.",
@@ -251,7 +258,7 @@ assert len(hecha["saga"]) == serie.MAX_SAGA and any("12 primeros capítulos" in 
 # La saga de un agente: se mira cómo vino. En una sola línea (con o sin comas) o un solo capítulo, no se sigue; con
 # saltos de línea, uno por línea; sus apuntes en minúscula y sin punto son una lista de verdad, y se quedan
 for nombre, saga, queda in (("Una línea", "Llegan al pueblo, Kaito descubre la traición, Yara huye.", None),
-                            ("Una línea JSON", "Kaito llega. Yara traiciona.", None),
+                            ("Una línea JSON", "Llegan al pueblo, Kaito descubre la traición, Yara huye.", None),
                             ("Un capítulo", ["Kaito llega, Yara traiciona y huyen."], None),
                             ("Por líneas", "Kaito llega.\nYara traiciona.\nHuyen.",
                              ["Kaito llega.", "Yara traiciona.", "Huyen."]),
@@ -651,6 +658,35 @@ finally:
     ia.imagen = dibujar
 assert [f.stat().st_mtime_ns for f in quietos] == fechas and not list(ep.glob("plano_nuevo*"))
 assert serie.guion_grafico(str(ep))[1]["texto"] == "¡Un mapa en el calcetín!"
+# El plano nuevo ya está, pero montar falla (o se cierra la app a mitad): el capítulo queda «incompleto» y «Dibujar lo
+# que falta» lo termina sin otro dibujo (antes salía «listo» con el video viejo, y solo otro «Rehacer» lo arreglaba)
+montar_real = desde_prompt.montar
+desde_prompt.montar = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sin cuota de voz"))
+imagenes.clear()
+try:
+    assert "Dibujar lo que falta" in falla(serie.rehacer_plano, str(ep), 1, error=RuntimeError)
+finally:
+    desde_prompt.montar = montar_real
+capitulo = la_serie("Gato pirata")["episodios"][0]
+assert capitulo["estado"] == "incompleto" and capitulo["por_montar"] and len(imagenes) == 1
+# Su precio: nada que dibujar (no 40 imágenes), y solo se anima el plano sin su escena (los demás se quedan)
+assert serie.por_hacer("Gato pirata", 1) == (0, 1) and director.FOTOS["crear_episodio"]({"serie": "Gato pirata",
+                                                                                          "numero": 1}) == 0
+assert director.a_animar("crear_episodio", {"serie_nombre": "Gato pirata", "numero": 1}) == 1
+assert serie.por_hacer("Gato pirata", 1, rehecho=0) == (0, 2)  # «Rehacer plano» en otro: anima los dos
+assert {"imagen", "video"} & set(director.usos("crear_episodio", {"serie": "Gato pirata", "numero": 1})) == {"video"}
+assert serie.por_hacer("No existe", 1) == (serie.MAX_PLANOS, serie.MAX_PLANOS)
+# Con un guion nuevo no se rehace con lo guardado: se dibuja todo lo que pida
+assert director.FOTOS["crear_episodio"]({"serie": "Gato pirata", "numero": 1, "guion": {"planos": []}}) == 12
+aparte = serie._imagen(ep, 0).rename(ep / "aparte.png")
+assert not la_serie("Gato pirata")["episodios"][0]["por_montar"]  # le falta un dibujo: la lista dice eso
+aparte.rename(serie._imagen(ep, 0))
+imagenes.clear()
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo" and not imagenes
+capitulo = la_serie("Gato pirata")["episodios"][0]
+assert capitulo["estado"] == "listo" and not capitulo["por_montar"] and not (ep / serie.POR_MONTAR).exists()
+# Nada que dibujar ni animar: no usa esas IA (ni avisa de Modal por escena, ni la para un video de pago sin saldo)
+assert not {"imagen", "video"} & set(director.usos("crear_episodio", {"serie": "Gato pirata", "numero": 1}))
 # Gasta 1 imagen aunque al capítulo le falten otras (esas, con «Dibujar lo que falta»)
 ia.imagen = dibujar
 (ep / "video_final_imagen_02.png").unlink()  # sin dibujo, con su escena
@@ -661,6 +697,50 @@ r = serie.rehacer_plano(str(ep), 0)
 assert len(imagenes) == 1 and r["estado"] == "incompleto" and Path(r["resultados"][0]["archivo"]).is_file()
 assert any("escena 4" in a and "Dibujar lo que falta" in a for a in r["avisos"])
 assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo"
+# Una escena más vieja que su dibujo (llegó cuando el trabajo ya había fallado) no se queda: se monta otra vez
+escena0 = ep / "video_final_escena_00.mp4"
+viejo = serie._imagen(ep, 0).stat().st_mtime - 60
+os.utime(escena0, (viejo, viejo))
+assert serie.por_hacer("Gato pirata", 1) == (0, 1)
+# «Dibujar lo que falta» que se corta al montar también lo deja por montar, no «listo» con el video de antes
+desde_prompt.montar = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sin cuota de voz"))
+try:
+    falla(serie.crear_episodio, "Gato pirata", numero=1, error=RuntimeError)
+finally:
+    desde_prompt.montar = montar_real
+assert la_serie("Gato pirata")["episodios"][0]["por_montar"]
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo" and not (ep / serie.POR_MONTAR).exists()
+assert escena0.stat().st_mtime >= serie._imagen(ep, 0).stat().st_mtime and serie.por_hacer("Gato pirata", 1) == (0, 0)
+# Una escena que falla a medias (disco lleno) no se queda: la vez siguiente se monta otra vez, no se da por hecha
+os.utime(escena0, (viejo, viejo))
+escena_real = video.escena_de_imagen
+
+
+def a_medias(img, audio, formato, palabras, destino, i):
+    destino.write_bytes(b"a medias")
+    raise RuntimeError("disco lleno")
+
+
+video.escena_de_imagen = a_medias
+try:
+    falla(serie.crear_episodio, "Gato pirata", numero=1, error=Exception)
+finally:
+    video.escena_de_imagen = escena_real
+assert not escena0.exists() and la_serie("Gato pirata")["episodios"][0]["por_montar"]
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo" and escena0.is_file()
+# Uno que una versión anterior dejó roto, sin marca (el plano rehecho sin su escena): tampoco sale «listo»
+escena0.unlink()
+capitulo = la_serie("Gato pirata")["episodios"][0]
+assert capitulo["estado"] == "incompleto" and capitulo["por_montar"] and not (ep / serie.POR_MONTAR).exists()
+assert serie.crear_episodio("Gato pirata", numero=1)["estado"] == "listo" and escena0.is_file()
+# Rehacer un plano que se monta bien y luego falla otra cosa: ese error, no «no se pudo montar»
+guardar_real = edicion.guardar
+edicion.guardar = lambda *a, **k: (_ for _ in ()).throw(OSError("disco lleno"))
+try:
+    error = falla(serie.rehacer_plano, str(ep), 0, error=OSError)
+finally:
+    edicion.guardar = guardar_real
+assert "disco lleno" in error and not (ep / serie.POR_MONTAR).exists()
 falla(serie.rehacer_plano, str(ep), 4)
 falla(serie.rehacer_plano, str(tmp), 0)  # solo carpetas de capítulos
 falla(serie.rehacer_plano, r"\\atacante.example\s\ep", 0)

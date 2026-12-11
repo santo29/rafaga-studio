@@ -35,13 +35,23 @@ _CIERRES = (".", "!", "?", "…", "»", '"', "”", ")", "。")
 def _partida(plan: list[str]) -> bool:
     """Una saga que la IA de la app escribió en un solo texto y no con un capítulo por elemento (ia._normalizar ya la
     partió por sus comas): entera en un solo «capítulo», o en trozos de frase. Se nota en que solo el último cierra la
-    frase, o en que casi todos siguen al anterior sin punto y en minúscula (un nombre como «iPhone» tras un punto no
-    cuenta). Sin plan, no."""
+    frase: con su punto, o con un gancho que sigue la frase («¿podrá escapar?») o va tras otra («Brutus lo captura.
+    ¿Podrá escapar?»). Un último que solo es un gancho («¿Quién lo vigila?», «…») es un plan de títulos sin punto. O
+    en que casi todos siguen al anterior sin punto y en minúscula (un nombre como «iPhone» tras un punto no cuenta).
+    Sin plan, no."""
     if len(plan) < 2:
         return len(plan) == 1
     cerrado = [c.endswith(_CIERRES) for c in plan]
-    trozos = sum(c[:1].islower() and not cerrado[k] for k, c in enumerate(plan[1:]))
-    return cerrado[-1] and not any(cerrado[:-1]) or trozos * 2 > len(plan) - 1
+    trozos = sum(_sigue(c) and not cerrado[k] for k, c in enumerate(plan[1:]))
+    ultimo = plan[-1]
+    fin = (ultimo.endswith("。") or ultimo.endswith(".") and not ultimo.endswith("..")
+           or cerrado[-1] and (_sigue(ultimo) or "。" in ultimo[:-1] or any(m + " " in ultimo for m in ".?!…")))
+    return fin and not any(cerrado[:-1]) or trozos * 2 > len(plan) - 1
+
+
+def _sigue(trozo: str) -> bool:
+    """Si sigue la frase del anterior: empieza en minúscula (tras «¿», «¡» o comillas también)."""
+    return trozo.lstrip("¿¡«\"“'(")[:1].islower()
 LAMINA = (832, 1248)  # cuerpo entero, de pie
 # Las voces de desde_prompt.VOCES que son de mujer
 MUJERES = {"Ramona", "Karina", "Belkys", "Dalia", "Elvira", "Ava", "Francisca", "Denise"}
@@ -230,12 +240,24 @@ def _capitulo(episodio: str) -> Path:
     return ep
 
 
+POR_MONTAR = ".por_montar"  # un plano rehecho que aún no está en el video: el capítulo no está listo
+
+
 def _estado(ep: Path, planos: int) -> str:
     """Uno de ESTADOS, contando los dibujos que hay de verdad (también en los capítulos de antes de guardarlo)."""
     dibujos = sum(_imagen(ep, i).is_file() for i in range(planos))
     if not planos:  # guion ilegible: sin planos no hay nada que dé el capítulo por bueno
         return "sin_dibujos"
+    if _por_montar(ep, planos):
+        return "incompleto"
     return "listo" if dibujos == planos else "incompleto" if dibujos else "sin_dibujos"
+
+
+def _por_montar(ep: Path, planos: int) -> bool:
+    """Están todos sus dibujos, pero el video no los lleva todos: un montaje que se cortó (la marca) o un plano sin su
+    escena al día (_montada), como el que una versión anterior dejaba al fallar «Rehacer plano»."""
+    return planos > 0 and all(_imagen(ep, i).is_file() for i in range(planos)) and (
+        (ep / POR_MONTAR).is_file() or not all(_montada(ep, i, True) for i in range(planos)))
 
 
 def _episodios(carpeta: Path) -> list[dict]:
@@ -253,7 +275,8 @@ def _episodios(carpeta: Path) -> list[dict]:
             lista.append({"numero": int(archivo.parent.name), "titulo": _texto(e.get("titulo"), 120),
                           "resumen": _texto(e.get("resumen"), 1000), "carpeta": str(archivo.parent),
                           "video": str(archivo.parent / "video_final.mp4"), "estado": _estado(archivo.parent, planos),
-                          "planos": planos, "miniatura": str(miniatura)})
+                          "planos": planos, "miniatura": str(miniatura),
+                          "por_montar": _por_montar(archivo.parent, planos)})
         except (OSError, ValueError, TypeError, AttributeError):
             continue  # uno roto no impide ver los demás
     return lista
@@ -444,9 +467,11 @@ def usa_eleven(serie: str) -> bool:
 
 
 def _por_narrar(ep: Path, datos: dict, guion: dict) -> int:
-    """Las letras de un capítulo ya escrito que aún hay que pagar: lo ya narrado con ElevenLabs no se paga otra vez."""
-    return sum(len(e["narracion"]) for i, e in enumerate(_escenas(datos, guion)) if desde_prompt.es_eleven(e["voz"]) and
-               desde_prompt.ya_narrada(e["narracion"], e["voz"], ep / f"video_final_voz_{i:02d}.mp3") is None)
+    """Las letras de un capítulo ya escrito que aún hay que pagar: lo ya narrado con ElevenLabs no se paga otra vez,
+    y el plano montado (_montada) no se vuelve a narrar."""
+    return sum(len(e["narracion"]) for i, e in enumerate(_escenas(datos, guion))
+               if desde_prompt.es_eleven(e["voz"]) and not _montada(ep, i, True)
+               and desde_prompt.ya_narrada(e["narracion"], e["voz"], ep / f"video_final_voz_{i:02d}.mp3") is None)
 
 
 def letras_capitulo(serie: str, planos: int, numero: int = 0, guion: dict | None = None) -> int:
@@ -466,16 +491,55 @@ def letras_capitulo(serie: str, planos: int, numero: int = 0, guion: dict | None
     return planos * desde_prompt.MAX_LETRAS_ESCENA
 
 
+def _montada(ep: Path, i: int, dibujar: bool) -> bool:
+    """Si el plano se queda como está al rehacer el capítulo: su escena se montó con su dibujo de ahora (no es más
+    vieja que él). Sin dibujar, también la del plano sin dibujo: esos son de «Dibujar lo que falta»."""
+    escena, dibujo = ep / f"video_final_escena_{i:02d}.mp4", _imagen(ep, i)
+    try:
+        return escena.stat().st_mtime >= dibujo.stat().st_mtime
+    except OSError:
+        return not dibujar and escena.is_file() and not dibujo.is_file()
+
+
+def por_hacer(serie: str, numero, rehecho: int | None = None) -> tuple[int, int]:
+    """Lo que hará «Dibujar lo que falta» en un capítulo ya escrito (con `rehecho`, «Rehacer plano» en ese plano):
+    cuántos planos dibuja y cuántos anima. Como crear_episodio, deja como está el plano montado (_montada); de los
+    demás anima los que no tienen un clip de IA hecho desde su dibujo de ahora (sin dibujar, solo los que lo tienen).
+    El tope si no se puede leer."""
+    try:
+        carpeta, _ = _abrir(serie)
+        ep = carpeta / "episodios" / f"{int(numero):02d}"
+        planos = len(_planos(_leer_guion(ep, numero)))
+    except (ValueError, TypeError, KeyError, AttributeError, OSError):
+        return MAX_PLANOS, MAX_PLANOS
+    dibujar = rehecho is None
+
+    def anima(i: int) -> bool:
+        dibujo = _imagen(ep, i)
+        if i == rehecho:  # su dibujo nuevo es más nuevo que su clip
+            return True
+        if _montada(ep, i, dibujar):
+            return False
+        return (dibujo.is_file() or dibujar) and not desde_prompt._ya_animada(
+            ep / f"video_final_clip_ia_{i:02d}.mp4", dibujo)
+    return sum(dibujar and not _imagen(ep, i).is_file() for i in range(planos)), sum(map(anima, range(planos)))
+
+
 def letras_plano(episodio: str, i: int) -> int:
-    """Lo que se paga de voz al rehacer ese plano: nada si su audio de ElevenLabs sigue siendo el mismo."""
+    """Lo que se paga de voz al rehacer ese plano: nada si su audio de ElevenLabs sigue siendo el mismo. También los
+    planos que no están montados (_montada, como al rehacer sin dibujar): se narran en el mismo trabajo."""
     try:
         ep = _capitulo(episodio)
         _, datos = _abrir(ep.parent.parent.name)
-        escena = _escenas(datos, _leer_guion(ep, ep.name))[int(i)]
+        escenas, i = _escenas(datos, _leer_guion(ep, ep.name)), int(i)
     except (ValueError, TypeError, KeyError, IndexError, OSError):
         return 0
-    return len(escena["narracion"]) if desde_prompt.es_eleven(escena["voz"]) and desde_prompt.ya_narrada(
-        escena["narracion"], escena["voz"], ep / f"video_final_voz_{int(i):02d}.mp3") is None else 0
+    if not 0 <= i < len(escenas):
+        return 0
+    return sum(len(e["narracion"]) for k, e in enumerate(escenas)
+               if (k == i or not _montada(ep, k, False))
+               and desde_prompt.es_eleven(e["voz"])
+               and desde_prompt.ya_narrada(e["narracion"], e["voz"], ep / f"video_final_voz_{k:02d}.mp3") is None)
 
 
 def _prompt_lamina(p: dict, estilo: str) -> str:
@@ -682,11 +746,9 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
     escenas = _escenas(datos, guion)
     if not escenas:
         raise ValueError(t("El guion del capítulo {n} está dañado.", n=numero))
-    # Al rehacer, el plano que ya tenía su dibujo se queda como está (ni se vuelve a narrar ni a montar); sin dibujar,
-    # también los que no lo tienen: esos son de «Dibujar lo que falta»
+    # Al rehacer, el plano montado con su dibujo de ahora se queda como está (ni se vuelve a narrar ni a montar)
     hechas = {i: ep / f"video_final_escena_{i:02d}.mp4" for i in range(len(escenas))
-              if rehacer and (_imagen(ep, i).is_file() or not dibujar)
-              and (ep / f"video_final_escena_{i:02d}.mp4").is_file()}
+              if rehacer and _montada(ep, i, dibujar)}
 
     sin_lamina = {}  # si la edición con lámina deja de funcionar a mitad: el motivo y los planos dibujados sin ella
 
@@ -697,6 +759,7 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
             raise RuntimeError(t("se dibuja con «Dibujar lo que falta»"))
         i = int(destino.stem.rsplit("_", 1)[1])
         return _dibujar(carpeta, escenas[i], prompt, ancho, alto, destino, sin_lamina, i + 1)
+    (ep / POR_MONTAR).touch()  # si montar se corta (o cierras la app), «Dibujar lo que falta» lo termina
     try:
         with revision.apagada(revision.apagada_ahora() or bool(guion.get("sin_revision"))):
             # tu IA mira cada plano antes de animarlo; el que lleva la lámina se edita con ella, y eso puede cobrar.
@@ -718,6 +781,7 @@ def crear_episodio(serie: str, idea: str = "", planos: int = 12, numero: int = 0
                                         notas=notas, hablados=hechas, pago=pago)
     except Exception as error:  # lo ya pagado no se pierde de vista (al rehacer, lo ya animado no se paga otra vez)
         desde_prompt.relanzar_con_gasto(error, notas, ep)
+    (ep / POR_MONTAR).unlink(missing_ok=True)  # montado con todo lo que hay
     if sin_lamina.get("planos"):  # una sola nota, en claro: el motivo es el mismo para todos
         notas.append(t("Planos dibujados sin la lámina de referencia porque la edición falló ({causa}): {lista}. Los "
                        "personajes pueden verse algo distintos; rehazlos cuando vuelva a funcionar.",
@@ -782,10 +846,18 @@ def rehacer_plano(episodio: str, i: int, descripcion: str | None = None, texto: 
         nuevo.unlink(missing_ok=True)
         raise RuntimeError(t("El plano {n} no se pudo dibujar ({causa}). Se quedó como estaba.", n=i + 1,
                              causa=texto_de_error(e).replace("\n", " · ")[:300])) from None
+    (ep / POR_MONTAR).touch()
     diseno.escribir_json(ep / "guion.json", guion)
     os.replace(nuevo, _imagen(ep, i))
     (ep / f"video_final_escena_{i:02d}.mp4").unlink(missing_ok=True)
-    return crear_episodio(carpeta.name, numero=int(ep.name), aviso=aviso, dibujar=False, notas_previas=notas)
+    try:
+        return crear_episodio(carpeta.name, numero=int(ep.name), aviso=aviso, dibujar=False, notas_previas=notas)
+    except Exception as e:
+        if not (ep / POR_MONTAR).is_file():  # ya montado: falló otra cosa
+            raise
+        raise RuntimeError(t("El plano {n} ya está dibujado, pero el capítulo no se pudo montar ({causa}). "
+                             "Pulsa «Dibujar lo que falta» para terminarlo sin volver a dibujar ese plano.", n=i + 1,
+                             causa=texto_de_error(e).replace("\n", " · "))) from e
 
 
 def exportar_cuadros(episodio: str, fps: int = 12) -> str:

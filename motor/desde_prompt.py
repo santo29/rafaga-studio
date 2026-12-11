@@ -917,8 +917,12 @@ def montar(guion: dict, carpeta: Path, formato: str, voz: str, aviso: Callable[[
                     notas[k_gasto] = ia.nota_pago(pago, mios)
         quietas += not clip
         escena = carpeta / f"{nombre}_escena_{i:02d}.mp4"
-        partes.append(video.escena_de_clip(clip, audio, formato, palabras, escena, ambiente=True) if clip
-                      else video.escena_de_imagen(img, audio, formato, palabras, escena, i))
+        try:
+            partes.append(video.escena_de_clip(clip, audio, formato, palabras, escena, ambiente=True) if clip
+                          else video.escena_de_imagen(img, audio, formato, palabras, escena, i))
+        except Exception:
+            escena.unlink(missing_ok=True)  # a medias (disco lleno…): al rehacer el capítulo se daría por montada
+            raise
 
     try:
         for i, e in enumerate(guion["escenas"]):

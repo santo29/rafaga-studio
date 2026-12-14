@@ -2,7 +2,7 @@
 
 All notable changes to Ráfaga Studio are documented in this file.
 
-## Unreleased
+## 1.4.1 (2026-12-13)
 
 ### Added
 
@@ -93,6 +93,8 @@ All notable changes to Ráfaga Studio are documented in this file.
   could not reach any service.
 
 ## 1.4.0 (2026-12-09)
+
+Not published on its own: these changes reach everyone with 1.4.1.
 
 ### Changed
 

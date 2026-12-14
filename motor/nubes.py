@@ -14,10 +14,10 @@ from typing import Callable
 
 import httpx
 
-from . import actividad, claves, guardia, seguro
+from . import actividad, claves, guardia, rutas, seguro
 from .idioma import t
 
-USO = Path(__file__).resolve().parent.parent / "datos" / "uso_nubes.json"
+USO = rutas.PRIVADO / "uso_nubes.json"
 
 # Del más barato al más caro. "pc" = este ordenador (gratis, más lento).
 ORDEN = {
@@ -289,7 +289,7 @@ class Adelantos:
 
 # ---------- Separación de voz y pista ----------
 
-MODELOS = Path(__file__).resolve().parent.parent / "datos" / "modelos"  # cachés propias, no las de ~/.cache
+MODELOS = rutas.PRIVADO / "modelos"  # cachés propias, no las de ~/.cache
 # El modelo «htdemucs» de Meta con su huella SHA-256 entera: Demucs lo abre con pickle (ejecuta código) y por su
 # cuenta solo comprueba 8 cifras, y solo al bajarlo.
 DEMUCS = ("https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th",

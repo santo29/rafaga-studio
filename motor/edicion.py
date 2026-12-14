@@ -33,10 +33,10 @@ from pathlib import Path
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 
-from . import diseno, seguro, video
+from . import diseno, rutas, seguro, video
 from .idioma import t
 
-CARPETA = Path(__file__).resolve().parent.parent / "datos" / "ediciones"
+CARPETA = rutas.DATOS / "ediciones"
 FILTROS = {"ninguno": t("Ninguno"), "byn": t("Blanco y negro"), "sepia": t("Sepia"), "calido": t("Cálido"),
            "frio": t("Frío"), "vintage": t("Vintage"), "vivo": t("Vivo"), "vineta": t("Viñeta"),
            "desenfoque": t("Desenfoque"), "cine": t("Cine"), "caribe": t("Caribe"), "noir": t("Noir"),
@@ -660,7 +660,7 @@ def aplicar_plantilla(proyecto: dict, clave: str) -> dict:
 # ---------- Carpetas y archivos ----------
 
 def nueva_carpeta(nombre: str) -> Path:
-    """datos/ediciones/<fecha>-<nombre>/ con imagenes/ (capas de imagen) y cache/ (lo que hace el render)."""
+    """ediciones/<fecha>-<nombre>/ con imagenes/ (capas de imagen); lo que hace el render va a cache_de()."""
     limpio = unicodedata.normalize("NFKD", str(nombre)).encode("ascii", "ignore").decode().lower()
     limpio = re.sub(r"[^a-z0-9]+", "-", limpio).strip("-")[:40] or "video"
     base = CARPETA / f"{time.strftime('%Y%m%d-%H%M%S')}-{limpio}"
@@ -674,8 +674,14 @@ def nueva_carpeta(nombre: str) -> Path:
             n += 1
             carpeta = base.with_name(f"{base.name}-{n}")
     (carpeta / "imagenes").mkdir()
-    (carpeta / "cache").mkdir()
+    cache_de(carpeta).mkdir(parents=True, exist_ok=True)
     return carpeta
+
+
+def cache_de(carpeta: Path) -> Path:
+    """Donde el render guarda lo que puede volver a hacer (llega a gigas): junto al proyecto o, en la versión de la
+    tienda, con lo que es solo de este PC, porque ahí los proyectos están en Documentos y OneDrive la subiría."""
+    return rutas.PRIVADO / "cache" / Path(carpeta).name if rutas.TIENDA else Path(carpeta) / "cache"
 
 
 def guardar(proyecto: dict, carpeta: Path, nombre_archivo: str = "proyecto.json") -> Path:

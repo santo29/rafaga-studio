@@ -107,7 +107,7 @@ def _huella(ruta: Path) -> tuple:
 
 
 def _cache(carpeta) -> Path:
-    cache = diseno._local(carpeta) / "cache"
+    cache = edicion.cache_de(diseno._local(carpeta))
     cache.mkdir(parents=True, exist_ok=True)
     return cache
 

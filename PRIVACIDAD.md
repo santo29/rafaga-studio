@@ -1,6 +1,12 @@
 # Aviso de privacidad de Ráfaga Studio
 
-**Versión 15 · 10 de diciembre de 2026** · Responsable: **Santo Montilla**, titular de la marca Ráfaga Studio™.
+**Versión 16 · 13 de diciembre de 2026** · Responsable: **Santo Montilla**, titular de la marca Ráfaga Studio™.
+
+*In English: Ráfaga Studio runs on your PC. We have no servers or accounts and we collect no data. Your projects and
+your encrypted keys stay on your computer. AI features send what you ask for (text, images or audio) straight to the AI
+service that does the job: the ones you connect, or free third-party services if you connect none. The tables below list
+each service. In the Microsoft Store version, projects are saved in your Documents folder: if it is in OneDrive,
+OneDrive uploads them too. Questions: see "Contacto" in [SECURITY.md](SECURITY.md#contacto).*
 
 ## Lo esencial
 
@@ -8,7 +14,8 @@
   recogemos datos: ni analíticas, ni telemetría propia, ni informes de errores automáticos, ni publicidad. La app
   apaga además los avisos de uso que mandarían por su cuenta las librerías de Hugging Face y Gradio.
 - **Tus proyectos, diseños, series, grabaciones y ajustes se guardan en tu PC** (casi todo en la carpeta `datos` de la
-  app; abajo está el resto).
+  app; abajo está el resto). Si la instalaste desde Microsoft Store, van a otras carpetas: ver [«En la versión de
+  Microsoft Store»](#en-la-versión-de-microsoft-store).
 - **Tu cámara y tu micrófono solo se usan cuando tú los enciendes**, en «Grabarte» del editor de video: solo en tu PC,
   solo con ese panel abierto (el micrófono, solo mientras grabas) y se apagan al salir del panel o de la página.
   Windows enciende su luz de la cámara mientras está en uso. Lo grabado no sale de tu PC, salvo su sonido si
@@ -18,7 +25,8 @@
   corresponde por su formato (las de Kling y Seedance, solo al que eliges con su botón «Conectar»).
 - **Las funciones de IA usan servicios de internet.** Para crear, la app envía tus pedidos, textos, imágenes o audios
   directo al servicio que hace el trabajo, también cuando no conectaste ninguna clave (entonces usa servicios gratis de
-  terceros). Además hay dos conexiones automáticas: al abrir la app se busca en PyPI una actualización de yt-dlp, y la
+  terceros). Además hay tres conexiones automáticas: al abrir la app se busca en PyPI una actualización de yt-dlp (la
+  versión de Microsoft Store no lo hace); si conectaste claves, se comprueba con cada proveedor que siguen valiendo; y la
   primera vez, antes de mostrarte este aviso, se puede consultar a Cloudflare el país de tu conexión para elegir el
   idioma. Abajo está, una por una, qué se envía, a quién y cuándo.
 - Nosotros no vemos ni recibimos nada de lo que haces. Lo que mandas a un servicio de terceros lo trata ese servicio,
@@ -33,12 +41,14 @@ Casi todo queda en la carpeta `datos` de Ráfaga Studio; lo demás, también en 
 | Tus claves de IA (cifradas con DPAPI, tu cuenta de Windows) | `datos/claves.json` |
 | Copias cifradas de claves que no se pudieron leer | copias `datos/claves.danado-…` (una por cada vez que no se pudo leer) |
 | Ajustes, idioma elegido, uso de cuotas gratis del día | `datos/ajustes.json`, `datos/idioma.json`, `datos/uso_nubes.json`, `datos/uso_nube.json` |
+| Cómo estaba cada servicio de IA la última vez que se comprobó (si atiende o no, por qué y la fecha; nunca su clave) | `datos/conexiones.json` |
 | Aceptación de este aviso (versión y fecha) | `datos/legal.json` |
 | Videos, shorts, anuncios, canciones y grabaciones de la Cabina | `datos/proyectos/` |
 | Proyectos del editor de video | `datos/ediciones/` |
 | Lo que grabas con «Grabarte» (tu cámara y tu micrófono) | la carpeta `grabaciones` de cada proyecto, dentro de `datos/ediciones`. La app nunca las borra sola, tampoco al descartar un video sin guardar: bórralas tú cuando quieras |
 | Diseños y tu marca (nombre, colores, logo) | `datos/disenos/`, `datos/marca.json`, `datos/marca/` |
 | Series animadas, personajes y capítulos | `datos/series/` |
+| Registro de uso de la IA: las últimas 600 llamadas (fecha, tarea, servicio, modelo, tipo de pedido, si lo pidió la app o un agente, si salió bien y lo que costó; si falló, el mensaje corto del servicio y a cuál se pasó) y los totales por día y por mes; sin claves ni el texto del pedido | `datos/actividad.json` |
 | Investigaciones de nichos | `datos/nichos/` |
 | Lo que programaste en YouTube (archivo, hora, título e id del video) | `datos/publicaciones.json` |
 | Tus preferencias que recuerda el Director (memoria del estudio: «títulos cortos», «mi marca es…») | `datos/memoria.json` |
@@ -54,6 +64,24 @@ Casi todo queda en la carpeta `datos` de Ráfaga Studio; lo demás, también en 
 Solo tu usuario de Windows puede leer tus claves: el cifrado DPAPI usa tu cuenta, así que copiadas a otro PC o a otra
 cuenta no sirven. La carpeta `datos` nunca se sube al repositorio del proyecto.
 
+### En la versión de Microsoft Store
+
+Todo lo demás de este aviso vale igual; cambia dónde se guarda:
+
+- **Lo que haces** (videos, ediciones, grabaciones, diseños, tu marca, series, nichos, la memoria y las conversaciones
+  del Director, lo programado en YouTube y el registro de uso de la IA) va a la carpeta `Ráfaga Studio` de tus Documentos
+  (si los tienes en un servidor de red, a la carpeta `Ráfaga Studio` de tu carpeta de usuario).
+  **Si tu carpeta Documentos está en OneDrive, OneDrive lo copia a tu nube de Microsoft.** Si no lo quieres, deja esa
+  carpeta fuera de la copia de OneDrive.
+- **Tus claves cifradas**, los ajustes, cómo estaba cada servicio, el idioma, la aceptación de este aviso, el historial de Ráfaga Guardia, el uso
+  de las cuotas, los modelos de IA locales (Whisper y Demucs) y los archivos temporales del editor van a la zona privada
+  que Windows le da a la app.
+- **Al desinstalarla, Windows borra esa zona privada, con tus claves y ajustes.** Lo que haces se queda en Documentos,
+  Videos e Imágenes: si tampoco lo quieres, borra ahí la carpeta `Ráfaga Studio`.
+- **Si la conectaste a Claude** en «Conexión MCP», pulsa «Desconectar» antes de desinstalarla: en esta versión Windows no
+  quita esa conexión sola.
+- yt-dlp no se actualiza al abrir la app, sino con cada versión nueva de la tienda.
+
 ## Qué sale de tu PC, a quién y cuándo
 
 Nada de esto pasa por servidores nuestros: va directo de tu PC al servicio. OpenRouter y Pollinations son
@@ -61,7 +89,7 @@ intermediarios: reenvían tu pedido al proveedor del modelo que usan (por ejempl
 
 | Cuándo | A quién | Qué se envía |
 |---|---|---|
-| Al conectar una clave en «Claves de IA» | El proveedor que le corresponde por su formato; Kling y Seedance, el que eliges con su botón «Conectar» (Kling: primero `api-singapore.klingai.com` y, solo si allí no la conocen, `api-beijing.klingai.com`, su región de China) | La clave, para comprobar que funciona (sin gastar nada) |
+| Al conectar una clave en «Claves de IA» y, después, cada vez que abres la app o pulsas «Comprobar conexiones» | El proveedor que le corresponde por su formato; Kling y Seedance, el que eliges con su botón «Conectar» (Kling: primero `api-singapore.klingai.com` y, solo si allí no la conocen, `api-beijing.klingai.com`, su región de China) | La clave, para comprobar que funciona. Es gratis, salvo en Google Gemini, donde se hace un pedido mínimo (menos de una milésima de centavo) |
 | Solo si pulsas «Explicar con IA» en un evento de Ráfaga Guardia | La IA de texto que conectaste; si no atiende, las demás que conectaste y, al final, la IA gratis de Pollinations, la misma que se usa sin ninguna clave | Ese evento y nada más: su fecha, tipo, gravedad, origen y el detalle corto ya limpio (sin claves, enlaces firmados ni rutas enteras). Lo que responde la IA solo se enseña: nunca hace nada |
 | Al escribir guiones, diseñar, investigar o usar el Director | La IA de texto que conectaste (Anthropic, OpenAI, Google Gemini, Groq, OpenRouter, xAI, DeepSeek o Pollinations). Si no atiende, las demás que conectaste y, al final, la IA gratis de Pollinations, la misma que se usa sin ninguna clave | Tu pedido y el texto necesario para hacer el trabajo; en el Director, también la conversación, lo que devolvieron sus herramientas y las rutas de los archivos que adjuntas (en ellas se ve tu nombre de usuario de Windows). Las preferencias de la memoria del estudio viajan dentro de estos pedidos: todas al Director y, a cada especialista, las de todo el estudio y las de su departamento. También van los datos de «Mi marca» (nombre, eslogan, tono y colores; a Diseño solo si marcas «usar mi marca») y, al Director y al guion de Crear, el tipo y el título de tus 3 últimos trabajos (videos, canciones y anuncios con producto) y el principio (150 caracteres) del pedido de tus 3 últimos videos. Si en Crear (o al Director) pides un capítulo de una mini serie que ya empezaste («el capítulo 3 de…»), al guion va también el título de los capítulos anteriores de esa serie y lo que se narró en ellos (sin voz, el texto en pantalla) y, del último, su estilo visual y la descripción de sus escenas (unos 5.000 caracteres como mucho). Al Director va también cómo tienes el estudio: qué servicios de IA tienes conectados, cuál usa cada trabajo, tu voz fija (con su nombre), cuáles no atienden ahora y por qué (sin saldo, clave que no vale…) y si el estudio está bloqueado con Ráfaga Guardia. En ese resumen no van tus claves, tus rutas ni tu cuenta de YouTube. Las fotos que adjuntas al Director, la foto de partida de Crear y la de Anuncios van también como imagen, solo si esa IA ve fotos (Anthropic, OpenAI o Google Gemini): hasta 4 por pedido, cada una como una copia JPEG de 768 px de lado como mucho, hecha de nuevo sin sus datos EXIF (como la ubicación GPS de una foto de móvil), con el nombre del archivo |
 | Al pulsar «Colocar sola en el video» en el editor | La IA de texto que conectaste; sin ninguna clave, la IA gratis de Pollinations. Si no atiende, no se prueba otra: las frases se reparten en orden. La voz va a su servicio, como en cualquier narración | Las frases que escribiste y cuánto dura cada escena. Solo si lo aceptas en ese trabajo: lo que se dice en cada escena, en texto (ver «Al transcribir»: sin Groq ni OpenAI, se transcribe en tu PC) y, si esa IA ve fotos (Anthropic, OpenAI o Google Gemini), hasta 4 hojas JPEG de 768 px con una foto pequeña de cada escena, hechas de nuevo y sin datos del archivo, que se borran de tu PC al terminar. Si esa IA no atiende, las fotos no se mandan a otra. Si dices que no, y el video no tiene nada que comparar, no se le pregunta a ninguna IA |
@@ -84,7 +112,8 @@ intermediarios: reenvían tu pedido al proveedor del modelo que usan (por ejempl
 | Al sacar shorts, investigar nichos o crear anuncios | YouTube u otro sitio del enlace que pegaste; si tu IA de texto es Claude, su búsqueda web | El enlace, el tema buscado o el producto y su público |
 | Si conectas Ráfaga Studio por MCP a Claude Code, Claude Desktop u otro agente | Ese agente y su proveedor (por ejemplo Anthropic) | Lo que devuelven las herramientas: rutas de tus archivos, títulos, descripciones, guiones y resultados de búsquedas. Cuando guarda una preferencia con recordar_preferencia, las ya guardadas de ese departamento. Y, cada vez que el agente llama a listar_opciones (se le pide que lo haga antes de escribir un guion o una biblia y si le preguntas qué recuerda, y también la usa para ver las voces y los modelos), lo que recuerda el estudio: tus preferencias guardadas, los datos de «Mi marca» (nombre, eslogan, tono y colores, sin el logo) y tus últimos trabajos, como al Director |
 | Al abrir la app la primera vez (antes de mostrar este aviso), si el idioma está en «Automático» y tu Windows está en inglés o en un idioma que la app no tiene | Cloudflare (`www.cloudflare.com/cdn-cgi/trace`) | Una consulta, que lleva tu IP, para saber el país de tu conexión, solo para elegir el idioma. Se guarda y no se repite, salvo que no haya internet o tu país no esté en la lista de la app: entonces se pregunta en cada arranque. Para evitarlo, elige un idioma fijo |
-| Al instalar y cada vez que abres la app | PyPI (y, al instalar, PyTorch y NuGet de Microsoft, de donde se baja Python) | La descarga de las librerías y la actualización de yt-dlp; pip envía datos técnicos (versión de Windows y de Python) |
+| Al instalar y cada vez que abres la app (la versión de Microsoft Store, no: lo trae todo dentro y se actualiza por la tienda) | PyPI (y, al instalar, PyTorch y NuGet de Microsoft, de donde se baja Python) | La descarga de las librerías y la actualización de yt-dlp; pip envía datos técnicos (versión de Windows y de Python) |
+| Solo si pulsas «Denunciar contenido de la IA» en «Privacidad y legal» | GitHub, con tu cuenta de GitHub | Lo que escribas tú en el formulario. Es público: no pongas datos personales ni claves. La app no manda nada por su cuenta |
 
 Protecciones que se aplican siempre:
 
@@ -142,7 +171,8 @@ Tus datos están en tu PC y los controlas tú:
   vaciando «Mi marca» (en Diseño); tus últimos trabajos, borrando su carpeta en `datos/proyectos/`. Entre tus
   preferencias nunca guarda claves, contraseñas, tarjetas ni números de cuenta (los rechaza), y de tus trabajos no
   usa un título o un pedido que parezca tenerlos.
-- **Desinstalar:** desconecta el MCP y luego desinstala Ráfaga Studio (o borra su carpeta).
+- **Desinstalar:** desconecta el MCP y luego desinstala Ráfaga Studio (o borra su carpeta). En la versión de
+  Microsoft Store las carpetas son otras: ver [«En la versión de Microsoft Store»](#en-la-versión-de-microsoft-store).
 - Para lo que enviaste a un servicio de terceros, ejerce tus derechos (acceso, borrado, oposición) ante ese servicio.
 
 ## Menores
@@ -155,7 +185,7 @@ terceros tienen sus propias edades mínimas.
 Ciframos tus claves con la cuenta de Windows. Comprobamos que cada archivo que abres sea de verdad lo que dice ser y
 que los enlaces vayan a sitios públicos (si usas un proxy «fake-ip» como Clash y lo activas en «Claves de IA», esa
 comprobación ya no puede frenar tu red local). Fijamos las versiones de las librerías con su huella digital, salvo
-yt-dlp y su componente yt-dlp-ejs, que se actualizan solos al abrir la app (solo versiones ya compiladas y publicadas
+yt-dlp y su componente yt-dlp-ejs, que se actualizan solos al abrir la app salvo en la versión de Microsoft Store (solo versiones ya compiladas y publicadas
 hace 7 días o más), y el motor de video que se instala en tu propia nube Modal si la conectas (también con versiones
 ya compiladas y de hace 7 días o más). Revisamos el código con
 pruebas automáticas de seguridad. **Ráfaga Guardia**, dentro de la app, apunta en tu PC lo que se frena, comprueba
@@ -175,4 +205,5 @@ envías.
 Si cambia lo que la app hace con tus datos, actualizaremos este aviso y su versión. La app te lo mostrará otra vez
 antes de seguir.
 
-Para cualquier duda o petición sobre privacidad, usa los canales de contacto de la [política de seguridad](SECURITY.md#contacto).
+Para cualquier duda o petición sobre privacidad, usa los canales de contacto de la [política de seguridad](SECURITY.md#contacto)
+(formulario privado: https://github.com/santo29/rafaga-studio/security/advisories/new).

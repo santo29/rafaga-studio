@@ -15,10 +15,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
-from . import claves, guardia, ia, seguro
+from . import claves, guardia, ia, rutas, seguro
 from .idioma import t
 
-HISTORIAL = Path(__file__).resolve().parent.parent / "datos" / "publicaciones.json"
+HISTORIAL = rutas.DATOS / "publicaciones.json"
 AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 SUBIDA = "https://www.googleapis.com/upload/youtube/v3/videos"

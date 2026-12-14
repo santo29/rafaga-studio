@@ -25,7 +25,8 @@ Windows account.
 - **yt-dlp auto-update.** On every start the app updates `yt-dlp` and `yt-dlp-ejs` from PyPI in the background
   (YouTube changes often), without pinned hashes: only prebuilt wheels, uploaded 7 days ago or more, with `--no-deps`.
   A malicious release that stays on PyPI for 7 days would run inside the app. Everything else is pinned with hashes in
-  `requirements.lock`. · yt-dlp se actualiza solo (ver `app.py`); lo demás va fijado con su hash.
+  `requirements.lock`. · yt-dlp se actualiza solo (ver `app.py`); lo demás va fijado con su hash. The Microsoft Store
+  version does not do this: see below.
 - **"fake-ip" proxies (Clash…).** They answer every name with 198.18.0.0/15. That range is refused unless the user
   turns on «Uso un proxy fake-ip» in «Claves de IA»; with it on, the local-network protection of downloads cannot
   work (the proxy decides where to connect). · Apagado de fábrica.
@@ -34,6 +35,17 @@ Windows account.
   also unlock Ráfaga Guardia from its page.
 - **Integrity manifest next to the code.** `integridad.json` lives in the app folder: whoever can rewrite the code can
   rewrite it too. It is a tripwire for programs that do not know about Ráfaga Guardia, not a signature.
+
+## Microsoft Store version · La versión de Microsoft Store
+
+`instalador/msix.py` builds it from the same code, with Python and the libraries inside the package. What changes: the
+app folder is read-only and protected by Windows; nothing is updated from PyPI (yt-dlp is renewed with each store
+version); keys, settings and the guardian's history live in the app's private storage, which Windows deletes on
+uninstall, and projects in `Documents\Ráfaga Studio` (see `motor/rutas.py`); Claude starts the MCP server through the
+alias `rafaga-mcp.exe`, which Windows keeps pointing to the installed version (any program of your account can write in
+the folder of the aliases, so the guardian checks that it is a Windows alias and not a program with that name); `integridad.json` is built by
+`instalador/msix.py`, and to fix altered code you repair or reinstall the app from Windows Settings. · Misma app y mismo
+código, con la carpeta protegida por Windows y sin actualizaciones por su cuenta.
 
 ## Ráfaga Guardia · El vigilante de la app
 
@@ -96,9 +108,12 @@ project scope (one in each working folder) are not checked.
 
 - **Security vulnerabilities · Vulnerabilidades:** GitHub private vulnerability reporting (above).
 - **Code of conduct, privacy requests and other private matters · Conducta, privacidad y otros temas privados:**
-  the same private report form, choosing a clear title (for example "Privacy request"). The owner answers within
-  7 days.
-- **Everything else · Todo lo demás:** [Issues](../../issues) or [Discussions](../../discussions).
+  the same private report form (https://github.com/santo29/rafaga-studio/security/advisories/new), choosing a clear title
+  (for example "Privacy request"). The owner answers within 7 days.
+- **Offensive, illegal or harmful AI output · Contenido ofensivo, ilegal o dañino hecho por la IA:**
+  https://github.com/santo29/rafaga-studio/issues/new?template=contenido.yml (public), or the private form above.
+- **Everything else · Todo lo demás:** [Issues](https://github.com/santo29/rafaga-studio/issues) or
+  [Discussions](https://github.com/santo29/rafaga-studio/discussions).
 
 ## How the app protects users · Cómo protege la app
 

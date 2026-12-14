@@ -8,8 +8,6 @@ import time
 from pathlib import Path
 from typing import Callable
 
-import edge_tts
-
 from . import claves, guardia, ia, memoria, nubes, revision, seguro, video
 from .idioma import actual, dinero, IDIOMAS, porcentaje, t, texto_de_error
 from .shorts import PROYECTOS
@@ -387,6 +385,8 @@ def con_glosario(prompt: str, *textos: str) -> str:
 
 
 async def _voz(texto: str, voz: str, destino: Path, velocidad: float = 1.0) -> list[dict]:
+    import edge_tts  # aquí y no arriba: tarda en cargar y Claude espera a que el servidor MCP arranque
+
     palabras = []
     with open(destino, "wb") as f:
         async for trozo in edge_tts.Communicate(texto, voz, rate=f"{round((velocidad - 1) * 100):+d}%",

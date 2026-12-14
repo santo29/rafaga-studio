@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
-from motor import conexion_mcp, herramientas
+from motor import conexion_mcp, herramientas, rutas
 from motor.idioma import t
 from ui.comun import boton, etiqueta, mensaje_error, Tarea, tarjeta
 
@@ -33,6 +33,9 @@ class PaginaMCP(QWidget):
             fila.addWidget(accion)
             self.caja_lay.addLayout(fila)
             self.filas[cliente] = (estado, accion)
+        if rutas.TIENDA:  # una app de la tienda no puede hacer nada al desinstalarse
+            self.caja_lay.addWidget(etiqueta(t("Si vas a desinstalar Ráfaga Studio, pulsa antes «Desconectar»: si no, "
+                                               "Claude la seguirá buscando."), "sub"))
         lay.addWidget(caja)
         prueba, prueba_lay = tarjeta()
         self.resultado = etiqueta(t("Pulsa «Probar conexión» para comprobar que el servidor responde."), "sub")

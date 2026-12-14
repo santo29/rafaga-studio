@@ -145,8 +145,8 @@ assert 'str(Path(__file__).resolve()), "--reinicio"]' in inspect.getsource(aplic
 # app.py lo toma al arrancar, antes del aviso legal, sobre la carpeta datos de verdad; si otra copia lo tiene, avisa y
 # sale; y no lo suelta a mano al cerrar la ventana (lo hace al terminar el proceso)
 principal = (RAIZ / "app.py").read_text(encoding="utf-8").split('if __name__ == "__main__":')[1]
-assert 'una_sola_copia(DATOS, reinicio="--reinicio" in sys.argv[1:])' in principal
-assert principal.index("una_sola_copia(DATOS") < principal.index("legal.aviso_inicial()")
+assert 'una_sola_copia(rutas.PRIVADO, reinicio="--reinicio" in sys.argv[1:])' in principal
+assert principal.index("una_sola_copia(rutas.PRIVADO") < principal.index("legal.aviso_inicial()")
 assert "sys.exit(0)" in principal[principal.index("if candado is None:"):principal.index("legal.aviso_inicial()")]
 assert "candado.unlock" not in principal
 print("Pruebas de una sola copia abierta pasadas.", flush=True)

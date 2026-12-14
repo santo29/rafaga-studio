@@ -137,7 +137,8 @@ crear_video.__doc__ = crear_video.__doc__.replace("{voces}", ", ".join(desde_pro
 
 def sacar_shorts(url: str, formato: str = "9:16", modo: str = "recortar", cantidad: int = 5,
                  duracion_max: int = 60) -> str:
-    """Saca los mejores shorts de un video largo a partir de su enlace (YouTube, Facebook, TikTok…).
+    """Saca los mejores shorts de un video largo a partir de su enlace (YouTube, Facebook, TikTok…). Solo videos del
+    usuario o con permiso de su autor: si no está claro, pregúntaselo antes de usarla.
     modo: 'recortar' (llena la pantalla) o 'difuminar' (video completo con fondo borroso).
     Devuelve las rutas de los shorts con título, descripción y hashtags. Tarda varios minutos."""
     _formato(formato)
@@ -311,7 +312,7 @@ def crear_serie(titulo: str, idea: str, estilo: str = "Cartoon 2D", personajes: 
                 formato: str = "16:9", biblia: dict | None = None, voz: str = "") -> str:
     """Dibujos animados (serie animada): crea la serie (título, sinopsis) y sus personajes ORIGINALES, cada uno con
     su apariencia fija, su voz y su lámina dibujada. estilo: uno de la lista (Cartoon 2D, Anime 90s (estilo
-    samurái), Anime moderno, Animación 3D (tipo Pixar), Cine realista, Cómic) o una descripción propia en inglés.
+    samurái), Anime moderno, Animación 3D, Cine realista, Cómic) o una descripción propia en inglés.
     personajes: de 1 a 6. Después se hacen los capítulos con crear_episodio. voz: la del narrador, como en crear_video,
     vacía salvo que el usuario pida una; si es de ElevenLabs, los personajes también usan voces de ElevenLabs.
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 
-from . import actividad, claves, guardia, seguro
+from . import actividad, claves, guardia, rutas, seguro
 from .idioma import dinero, t, texto_de_error
 
 VIDEO_MAXIMO = 300 * 1024 ** 2  # un clip de IA de 5 s pesa unos pocos MB
@@ -1837,13 +1837,19 @@ _WHISPER, _CARGANDO_WHISPER = {}, threading.Lock()
 WHISPER_REPO, WHISPER_REVISION = "Systran/faster-whisper-small", "536b0662742c02347bc0e980a01041f333bce120"
 
 
+def _carpeta_whisper() -> str | None:
+    """None: la caché de Hugging Face de siempre. En la tienda, con lo privado: así se borra al desinstalar."""
+    return str(rutas.PRIVADO / "modelos" / "hf") if rutas.TIENDA else None
+
+
 def whisper():
     """El Whisper del PC, cargado una sola vez: cargarlo tarda (~4 s; la primera vez descarga ~460 MB). Se reutiliza
     en cada escena y en cada orden de voz, y el Director lo va cargando mientras hablas (dos hilos no lo cargan doble)."""
     with _CARGANDO_WHISPER:
         if "small" not in _WHISPER:
             from faster_whisper import WhisperModel
-            _WHISPER["small"] = WhisperModel("small", device="cpu", compute_type="int8", revision=WHISPER_REVISION)
+            _WHISPER["small"] = WhisperModel("small", device="cpu", compute_type="int8", revision=WHISPER_REVISION,
+                                             download_root=_carpeta_whisper())
     return _WHISPER["small"]
 
 
@@ -1852,7 +1858,8 @@ def whisper_descargado() -> bool:
     if "small" in _WHISPER:
         return True
     from huggingface_hub import try_to_load_from_cache
-    return isinstance(try_to_load_from_cache(WHISPER_REPO, "model.bin", revision=WHISPER_REVISION), str)
+    return isinstance(try_to_load_from_cache(WHISPER_REPO, "model.bin", cache_dir=_carpeta_whisper(),
+                                             revision=WHISPER_REVISION), str)
 
 
 def transcribir(audio: Path, idioma: str | None = None, pista: str | None = None, cancion: bool = False,

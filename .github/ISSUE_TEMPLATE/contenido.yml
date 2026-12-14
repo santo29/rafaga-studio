@@ -1,0 +1,41 @@
+name: "🚩 Report AI content / Denunciar contenido de la IA"
+description: The AI made something offensive, illegal or harmful · La IA hizo algo ofensivo, ilegal o dañino
+title: "[AI content] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us · Gracias por avisar. We review every report within 7 days · Revisamos cada aviso en 7 días como mucho.
+
+        **This form is public.** Don't post personal data, API keys, or illegal images · **Este formulario es público.** No pongas datos personales, claves ni imágenes ilegales: descríbelas con palabras.
+        To tell us in private · Para contarlo en privado: https://github.com/santo29/rafaga-studio/security/advisories/new
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: What was made · Qué se hizo
+      options:
+        - Image or design · Imagen o diseño
+        - Video · Video
+        - Text or script · Texto o guion
+        - Voice or music · Voz o música
+        - An answer from the Director · Una respuesta del Director
+        - Other · Otra cosa
+    validations:
+      required: true
+  - type: textarea
+    id: que
+    attributes:
+      label: What is wrong with it · Qué tiene de malo
+      description: "Describe it in words: offensive, sexual, violent, hateful, illegal, impersonates someone… · Descríbelo con palabras."
+    validations:
+      required: true
+  - type: textarea
+    id: pedido
+    attributes:
+      label: What you asked for · Qué pediste
+      description: Without names or personal data · Sin nombres ni datos personales.
+  - type: input
+    id: servicio
+    attributes:
+      label: AI service and app version · Servicio de IA y versión de la app
+      placeholder: "Gemini · 1.4.0 (Microsoft Store)"

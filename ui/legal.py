@@ -1,21 +1,23 @@
 """Lo legal en la app: el aviso de privacidad y los términos, que se aceptan al primer uso (y otra vez si cambian), y la
 ventana «Privacidad y legal» con la marca y los documentos (PRIVACIDAD.md, TERMINOS.md, AVISOS_DE_TERCEROS.md, LICENSE)."""
 import json
+import re
 import time
-from pathlib import Path
 
 import shiboken6
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QPixmap, QTextCursor
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QTextBrowser, QVBoxLayout
 
-from motor import diseno
+from motor import diseno, rutas
 from motor.idioma import t
 from ui.comun import boton, etiqueta
 
-RAIZ = Path(__file__).resolve().parent.parent
-VERSION = "19"  # súbela cuando cambien PRIVACIDAD.md o TERMINOS.md: la app los vuelve a mostrar
-ARCHIVO = RAIZ / "datos" / "legal.json"
+RAIZ = rutas.RAIZ
+VERSION = "20"  # súbela cuando cambien PRIVACIDAD.md o TERMINOS.md: la app los vuelve a mostrar
+ARCHIVO = rutas.PRIVADO / "legal.json"
+GITHUB = "https://github.com/santo29/rafaga-studio/"
+DENUNCIAR = GITHUB + "issues/new?template=contenido.yml"
 TITULAR, ANIO = "Santo Montilla", 2026
 DOCUMENTOS = {"PRIVACIDAD.md": t("Aviso de privacidad"), "TERMINOS.md": t("Términos de uso"),
               "AVISOS_DE_TERCEROS.md": t("Avisos de terceros"), "LICENSE": t("Licencia"),
@@ -38,6 +40,30 @@ def aceptar() -> None:
     diseno.escribir_json(ARCHIVO, {"aceptado": VERSION, "fecha": time.strftime("%Y-%m-%d %H:%M")})
 
 
+def _ir_al_titulo(texto: QTextBrowser, ancla: str) -> None:
+    """Lleva al título de un enlace «#así-lo-escribe-github»."""
+    bloque = texto.document().begin()
+    while bloque.isValid():
+        if bloque.blockFormat().headingLevel() and re.sub(r"[^\w\- ]", "", bloque.text().lower()).replace(
+                " ", "-") == ancla:
+            texto.setTextCursor(QTextCursor(texto.document().lastBlock()))  # primero al final: así queda arriba
+            texto.setTextCursor(QTextCursor(bloque))
+            return
+        bloque = bloque.next()
+
+
+def _abrir_enlace(padre, texto: QTextBrowser, url: QUrl) -> None:
+    """Otro documento legal, en su ventana; un título del mismo; o un formulario del proyecto, en el navegador. Los
+    demás enlaces no navegan."""
+    if url.path() in DOCUMENTOS:
+        otro = ver_documento(padre, url.path())
+        _ir_al_titulo(otro.findChild(QTextBrowser), url.fragment())
+    elif url.toString().startswith(GITHUB):
+        QDesktopServices.openUrl(url)
+    elif not url.path() and url.fragment():
+        _ir_al_titulo(texto, url.fragment())
+
+
 def ver_documento(padre, archivo: str) -> QDialog:
     """Un documento legal (Markdown de la carpeta de la app) en una ventana con el estilo de la app."""
     ventana = QDialog(padre)
@@ -45,8 +71,8 @@ def ver_documento(padre, archivo: str) -> QDialog:
     ventana.resize(820, 640)
     lay = QVBoxLayout(ventana)
     texto = QTextBrowser()
-    texto.setOpenLinks(False)  # nada navega a internet: un enlace a otro documento legal lo abre en su ventana
-    texto.anchorClicked.connect(lambda url: url.path() in DOCUMENTOS and ver_documento(padre, url.path()))
+    texto.setOpenLinks(False)
+    texto.anchorClicked.connect(lambda url: _abrir_enlace(padre, texto, url))
     try:
         contenido = (RAIZ / archivo).read_text(encoding="utf-8")
     except OSError:
@@ -93,6 +119,8 @@ def _cabecera(lay, titulo: str):
 PUNTOS = (
     t("Ráfaga Studio se instala y guarda tus proyectos en tu PC. No tenemos servidores ni cuentas y no recogemos "
       "datos, pero las funciones de IA usan servicios de internet."),
+    t("Tus proyectos se guardan en tu carpeta Documentos, y tus claves, cifradas con tu cuenta de Windows, en este PC. "
+      "Si Documentos está en OneDrive, OneDrive también copia tus proyectos.") if rutas.TIENDA else
     t("Tus proyectos y tus claves se guardan solo en este PC; las claves, cifradas con tu cuenta de Windows."),
     t("Para crear, la app envía tus pedidos, textos e imágenes directo a servicios de IA de terceros, también sin "
       "claves: Pollinations, un Space público de Hugging Face y las voces de Microsoft. El aviso de privacidad dice qué "
@@ -143,9 +171,14 @@ def acerca_de(padre) -> QDialog:
     lay.setSpacing(12)
     _cabecera(lay, "Ráfaga Studio™")
     lay.addWidget(etiqueta(marca(), "sub"))
-    for punto in PUNTOS[:3]:
+    for punto in PUNTOS:
         _vineta(lay, punto)
     _botones_documentos(ventana, lay, ("PRIVACIDAD.md", "TERMINOS.md", "AVISOS_DE_TERCEROS.md", "LICENSE"))
+    lay.addWidget(etiqueta(t("¿La IA hizo algo ofensivo, ilegal o dañino? Cuéntanoslo y lo revisamos. Se abre un "
+                             "formulario público en tu navegador: no pongas datos personales ni claves."), "sub"))
+    denunciar = boton(t("Denunciar contenido de la IA"))
+    denunciar.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DENUNCIAR)))
+    lay.addWidget(denunciar, 0, Qt.AlignLeft)
     cerrar = boton(t("Cerrar"))
     cerrar.clicked.connect(ventana.accept)
     lay.addWidget(cerrar, 0, Qt.AlignRight)

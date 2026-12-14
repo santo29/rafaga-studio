@@ -6,6 +6,12 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 ### Added
 
+- A Microsoft Store package. `instalador/msix.py` builds the `.msix` with Python and the libraries inside, so nothing
+  has to be downloaded to install it. In that version your projects are saved in `Documents\Ráfaga Studio`, and the keys
+  and settings in the app's private storage; nothing is written to the app folder, and updates come from the store.
+  The installer version keeps everything in its `datos` folder, as before.
+- "Report AI content" in "Privacy & legal", for offensive, illegal or harmful results.
+- "Magic Shorts" asks you to confirm that the video is yours or that you have its author's permission.
 - Ráfaga reviews its own work before delivering it, with your text AI if it can see images (Claude, ChatGPT or
   Gemini) and only with that one. It looks at each scene image before animating it (videos, ads, mini series
   and music videos) and at each photo of a design. If one is clearly wrong (not what was asked, stray letters,
@@ -39,6 +45,15 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 ### Fixed
 
+- Claude could give up on Ráfaga Studio with "connection timed out": the MCP server took 20 to 40 seconds to load on a
+  busy PC, and Claude waits 30. Now it answers Claude's greeting in about a second and finishes loading afterwards.
+- When a YouTube link fails in "Magic Shorts" and the PC has no Node.js (YouTube usually requires it), the error says so
+  besides its real reason.
+- Uninstalling the app only removes its own connection to Claude, not the one of another copy of Ráfaga Studio.
+- "Connect" also finds Claude Desktop when it was installed as a Windows package.
+- In "Privacy & legal", links to a section of a document and to the project's forms did nothing.
+- Opening the app no longer removes folders you put yourself in the video editor's projects folder: it only cleans up
+  the ones the app left with nothing but its cache.
 - Mini series: if putting a chapter together fails partway (after "Redo shot" or "Draw what's missing"), or the
   app is closed meanwhile, the chapter shows "Video not put together yet" and "Draw what's missing" finishes it
   without drawing again what is already drawn; a scene left half written is made again. It showed as ready with

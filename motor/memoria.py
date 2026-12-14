@@ -6,10 +6,10 @@ import re
 import unicodedata
 from pathlib import Path
 
-from . import claves, guardia, roles
+from . import claves, guardia, roles, rutas
 from .idioma import t
 
-ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "memoria.json"
+ARCHIVO = rutas.DATOS / "memoria.json"
 MAX_POR_DEPARTAMENTO, MAX_LARGO = 8, 120  # va en cada paso del Director y en cada pedido a la IA: corta
 _SENSIBLE = re.compile(
     r"contrase[ñn]a|password|passwd|\bpass\b|\b(?:mi|la|tu|su) contra\b|senha|mot de passe|\bpin\b(?!-)|\bcvv\b|"

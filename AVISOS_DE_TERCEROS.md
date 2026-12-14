@@ -28,6 +28,30 @@ Las demás licencias del proyecto (MIT, BSD, Apache, ISC, LGPL…) permiten el u
 edge-tts, lameenc, soxr) se usan como librerías que se instalan aparte y que el usuario puede cambiar, como pide esa
 licencia.
 
+## En la versión de Microsoft Store
+
+El paquete de la tienda lleva dentro lo que el instalador baja aparte, así que lo reparte el titular de la app:
+
+- **FFmpeg 7.1** (`ffmpeg.exe`, compilación «essentials» de gyan.dev, GPLv3): su licencia es el archivo `LICENSE` de la
+  app. Su código fuente está en https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz y el de la compilación, con sus librerías
+  (x264, x265…), en https://www.gyan.dev/ffmpeg/builds/.
+- **El FFmpeg de PyAV** (`av.libs`, que usa Whisper para leer el audio): FFmpeg (LGPL 3.0 o posterior) con **x264** y
+  **x265** (GPL 2.0 o posterior), que aquí se reparten con la GPL-3.0 del archivo `LICENSE` de la app. Su código fuente y
+  cómo se compila están en https://github.com/PyAV-Org/pyav-ffmpeg.
+- **libsndfile** (`_soundfile_data`, LGPL 2.1 o posterior), que usa soundfile. Su código está en
+  https://github.com/libsndfile/libsndfile.
+- **Las librerías LGPL** (PySide6/Qt 6.12 con su FFmpeg, edge-tts, lameenc, soxr y libsndfile): Windows no deja cambiar
+  los archivos de una app de la tienda, pero la app entera es software libre. Para usarla con tu versión de esas
+  librerías, toma su código de https://github.com/santo29/rafaga-studio y cámbialas con pip, o monta tu propio paquete
+  con `instalador/msix.py` (dice cómo) y fírmalo con tu certificado. El código de Qt está en
+  https://download.qt.io/official_releases/QtForPython/ y https://download.qt.io/official_releases/qt/.
+- Si no puedes bajar alguno de esos códigos fuente, pídelo por los canales de contacto de
+  [SECURITY.md](SECURITY.md#contacto).
+- **Python 3.14** (licencia PSF, en `python\tools\LICENSE.txt`), las **librerías de Visual C++** y `concrt140` de Microsoft (se
+  reparten según las condiciones de Visual Studio) y **OpenMP de Intel/LLVM** (`libiomp5md.dll`, dentro de torch; Apache
+  2.0 con excepción LLVM).
+- La licencia de cada librería de Python va en su carpeta `*.dist-info`; las que su autor no incluyó, en `licencias`.
+
 ## Modelos de IA que usa por defecto
 
 | Modelo | Para qué | Licencia |
@@ -66,14 +90,14 @@ OpenRouter y Pollinations reenvían tu pedido al proveedor del modelo que usan (
 que también lo trata según su política.
 
 Sin que conectes nada, la app también contacta con: Cloudflare (una consulta para elegir el idioma por país, la
-primera vez), PyPI (al instalar y en cada arranque, para actualizar yt-dlp), PyTorch y NuGet de Microsoft (al instalar, para bajar las librerías y Python), Hugging Face (para
+primera vez), PyPI (al instalar y en cada arranque, para actualizar yt-dlp), PyTorch y NuGet de Microsoft (al instalar, para bajar las librerías y Python; nada de esto en la versión de Microsoft Store), Hugging Face (para
 bajar el modelo Whisper la primera vez) y Meta (`dl.fbaipublicfiles.com`, para bajar el modelo Demucs la primera vez).
 Solo se descargan programas y modelos: no se envía tu contenido.
 
 ## Librerías de Python
 
 Las versiones exactas que instalan el instalador y `Ráfaga Studio.bat` (`requirements.lock` y `requirements-torch.lock`; yt-dlp y
-yt-dlp-ejs se actualizan solos al abrir la app), con la licencia que declara cada paquete:
+yt-dlp-ejs se actualizan solos al abrir la app, salvo en la versión de Microsoft Store), con la licencia que declara cada paquete:
 
 | Paquete | Versión | Licencia |
 |---|---|---|

@@ -232,7 +232,7 @@ class PaginaGuardia(QWidget):
             columnas.addLayout(columna_lay, 1)
         nota_lay.addLayout(columnas)
         nota_lay.addWidget(etiqueta(t("Las reglas deciden y bloquean; la IA solo explica y nunca hace nada por su "
-                                      "cuenta. Todo se guarda en tu PC, en la carpeta de datos de la app."), "meta"))
+                                      "cuenta. Todo se guarda en tu PC."), "meta"))
         lay.addWidget(nota)
         lay.addStretch()
 

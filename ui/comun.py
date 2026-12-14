@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFil
                                QStackedWidget, QStyleFactory, QStyleOptionComboBox, QStylePainter, QTextEdit,
                                QVBoxLayout, QWidget)
 
-from motor import claves, desde_prompt, diseno, guardia, ia, seguro
+from motor import claves, desde_prompt, diseno, guardia, ia, rutas, seguro
 from motor.idioma import _textos, dinero, IDIOMAS, t, texto_de_error
 from ui.iconos import COLOR, icono, poner, separar
 
@@ -736,8 +736,7 @@ def nombre_libre(carpeta: Path, nombre: str, sufijo: str) -> Path:
 def se_puede_abrir(ruta) -> bool:
     """Si su carpeta se puede enseñar: un ejemplo vive entre los archivos del programa (ejemplos/, assets/) y ahí no
     se manda a nadie a borrar; lo del usuario (datos/ o fuera del programa), sí."""
-    raiz, ruta = guardia.RAIZ.resolve(), Path(ruta).resolve()
-    return not ruta.is_relative_to(raiz) or ruta.is_relative_to(raiz / "datos")
+    return not rutas.es_de_la_app(Path(ruta).resolve())
 
 
 def aviso_guardado(padre, titulo: str, ruta):

@@ -1387,7 +1387,7 @@ class PaginaDiseno(QWidget):
             ruta.unlink(missing_ok=True)
             self.estado.setText(f"✨ {t('Ilustración añadida como capa nueva.')}")
         else:  # mientras dibujaba se llenó el diseño (ya avisado): la ilustración no se pierde
-            aviso = t("La ilustración no se añadió; quedó guardada en {ruta}", ruta=ruta)
+            aviso = t("La ilustración no se añadió; quedó guardada en {ruta}", ruta=ruta.resolve())
             self.estado.setText(f"⚠️ {aviso}")
             mensaje(self, t("Generar con IA"), aviso)
 
@@ -1479,7 +1479,7 @@ class PaginaDiseno(QWidget):
         capa = next((c for c in self.diseno["capas"] if c["id"] == capa_id and c["tipo"] == "imagen"), None)
         nombre = capa and self._importar(str(ruta))
         if not nombre:  # mientras trabajaba se borró la capa o se abrió otro diseño: la imagen no se pierde
-            aviso = t("La imagen nueva no se puso en ninguna capa; quedó guardada en {ruta}", ruta=ruta)
+            aviso = t("La imagen nueva no se puso en ninguna capa; quedó guardada en {ruta}", ruta=ruta.resolve())
             self.estado.setText(f"⚠️ {aviso}")
             return mensaje(self, t("Editar imagen"), aviso)
         ruta.unlink(missing_ok=True)

@@ -8,8 +8,6 @@ import time
 from datetime import datetime
 from typing import Callable
 
-import yt_dlp
-
 from . import claves, ia, memoria
 from .idioma import actual, IDIOMAS, t, texto_de_error
 from .shorts import PROYECTOS
@@ -95,6 +93,7 @@ def _a_tiempo(tareas: dict, plazo: float, hilos: int = 6) -> dict:
 
 def _fecha(video_id: str) -> str | None:
     """Fecha de subida exacta (AAAAMMDD): hay que pedir el video entero (unos 5 s)."""
+    import yt_dlp  # aquí y no arriba: ver shorts.descargar
     opciones = {**YDL, "skip_download": True,
                 "js_runtimes": {"deno": {}, "node": {}}}  # scripts de yt-dlp-ejs (ver shorts.py), no de GitHub
     try:
@@ -107,6 +106,7 @@ def _fecha(video_id: str) -> str | None:
 def _buscar(consulta: str, cantidad: int = 40) -> list[dict]:
     """Los videos de una búsqueda, sin entrar en cada uno (unos 3 s). Con «approximate_date», yt-dlp da la fecha que
     enseña YouTube («hace 3 días»): basta para las vistas por día sin pedir los videos uno a uno."""
+    import yt_dlp  # aquí y no arriba: ver shorts.descargar
     opciones = {**YDL, "extract_flat": True, "extractor_args": {"youtubetab": {"approximate_date": [""]}}}
     with yt_dlp.YoutubeDL(opciones) as ydl:
         try:

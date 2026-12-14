@@ -1,9 +1,14 @@
 # Términos de uso de Ráfaga Studio
 
-**Versión 6 · 2 de noviembre de 2026** · Titular: **Santo Montilla**, titular de la marca Ráfaga Studio™.
+**Versión 7 · 13 de diciembre de 2026** · Titular: **Santo Montilla**, titular de la marca Ráfaga Studio™.
 
 Al instalar o usar Ráfaga Studio aceptas estos términos y el [Aviso de privacidad](PRIVACIDAD.md). Si no estás de
 acuerdo, no uses la app.
+
+*In English: Ráfaga Studio is free software (GPL-3.0). You use your own AI accounts and pay their costs; the app tells
+you before spending. Only use content you own or have permission for, do not impersonate anyone, and do not create
+illegal or harmful content. What you create is yours. The app comes without warranty. You can report offensive AI output
+from "Privacy & legal" inside the app.*
 
 ## 1. Qué es y qué licencia tienes
 
@@ -58,6 +63,11 @@ Al usar Ráfaga Studio te comprometes a:
 - **Avisa cuando el contenido realista esté hecho o alterado con IA.** YouTube, TikTok y Meta exigen marcar el
   contenido sintético realista, y no hacerlo puede llevar a que quiten el video o limiten tu cuenta.
 - Los anuncios deben cumplir las normas de publicidad: no prometas lo que tu producto no hace.
+
+- **Si la IA hace algo ofensivo, ilegal o dañino, denúncialo:** en la app, «Privacidad y legal», «Denunciar contenido
+  de la IA» (https://github.com/santo29/rafaga-studio/issues/new?template=contenido.yml). El formulario es público y pide una cuenta de
+  GitHub. Si prefieres contarlo en privado, usa https://github.com/santo29/rafaga-studio/security/advisories/new. Lo
+  revisamos en 7 días como mucho y, si hace falta, cambiamos lo que la app pide a la IA.
 
 ## 5. A quién pertenece lo que creas
 

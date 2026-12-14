@@ -8,11 +8,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import claves
+from . import claves, rutas
 from .idioma import dinero, t, texto_de_error
 
-RAIZ = Path(__file__).resolve().parent.parent
-USO = RAIZ / "datos" / "uso_nube.json"
+RAIZ = rutas.RAIZ
+USO = rutas.PRIVADO / "uso_nube.json"
 PRECIO_CLIP = 0.35  # US$ por clip de 5 s del crédito de Modal, por lo alto (lo que dice «Claves de IA»: 0,20 a 0,35)
 # Por mes y no por día: un video entero (5 a 8 escenas) se mueve de una vez. 85 clips × US$0.35 ≈ los US$30 gratis al
 # mes del plan Starter (el avatar cuenta igual)

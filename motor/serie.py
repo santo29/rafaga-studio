@@ -18,10 +18,10 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, revision, seguro, video
+from . import claves, desde_prompt, diseno, edicion, ia, memoria, nubes, revision, rutas, seguro, video
 from .idioma import IDIOMAS, actual, t, texto_de_error
 
-CARPETA = Path(__file__).resolve().parent.parent / "datos" / "series"
+CARPETA = rutas.DATOS / "series"
 MAX_PERSONAJES, MAX_PLANOS, MAX_EPISODIOS = 6, 40, 200
 MAX_SAGA, MAX_LETRAS_SAGA = 12, 400  # capítulos del plan de una saga y letras de cada uno
 # Para tu IA, al mirar un plano dibujado con la lámina: lo que lleva aposta no es un fallo
@@ -60,7 +60,7 @@ ESTILOS = {
                                      "composition, high contrast",
     t("Anime moderno"): "modern anime style, vibrant colors, detailed painted backgrounds, dynamic lighting",
     t("Cartoon 2D"): "2D cartoon style, clean thick outlines, flat bright colors, expressive characters",
-    t("Animación 3D (tipo Pixar)"): "3D animated movie style, stylized expressive characters, soft cinematic lighting",
+    t("Animación 3D"): "3D animated movie style, stylized expressive characters, soft cinematic lighting",
     t("Cine realista"): "cinematic film still, realistic, dramatic lighting, shallow depth of field",
     t("Cómic"): "comic book art style, bold ink outlines, halftone shading, vivid colors",
 }

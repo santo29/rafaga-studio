@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import edge_tts
 import numpy as np
 
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
@@ -133,8 +134,8 @@ class EdgeFalso:
         yield
 
 
-reales = desde_prompt.edge_tts.Communicate, ia.httpx.post
-desde_prompt.edge_tts.Communicate = EdgeFalso
+reales = edge_tts.Communicate, ia.httpx.post
+edge_tts.Communicate = EdgeFalso
 ia.httpx.post = lambda url, **k: mandados.append(k["json"]) or ia.httpx.Response(200, json={"audio_base64": ""})
 try:
     desde_prompt.narrar("Hola", "es-DO-EmilioNeural", tmp / "v.mp3", 1.2)
@@ -145,7 +146,7 @@ try:
     desde_prompt.narrar("Hola", "eleven:sarah", tmp / "v.mp3")
     assert mandados[0]["voice_settings"] == {"speed": 1.15} and "voice_settings" not in mandados[1], mandados
 finally:
-    desde_prompt.edge_tts.Communicate, ia.httpx.post = reales
+    edge_tts.Communicate, ia.httpx.post = reales
     claves.borrar("elevenlabs")
 
 pedidos, largo, velocidades = [], [31.0], []

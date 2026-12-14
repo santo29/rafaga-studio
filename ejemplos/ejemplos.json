@@ -4,7 +4,7 @@
     "foto_en": 7.5,
     "foco": 0.8,
     "titulo": "La manzana que habla (video animado con voz)",
-    "pedido": "Una manzana que habla y le cuenta a la gente por qué comer fruta da energía. Tono alegre, estilo Pixar.",
+    "pedido": "Una manzana que habla y le cuenta a la gente por qué comer fruta da energía. Tono alegre, estilo película de animación 3D.",
     "formato": "9:16",
     "voz": "es-DO-EmilioNeural",
     "animado": true,
@@ -13,13 +13,12 @@
       "descripcion": "Descubre por qué comer fruta te da energía limpia e instantánea contado por la manzana más simpática. ¡Dile adiós al cansancio!",
       "hashtags": [
         "#animacion3d",
-        "#estilopixar",
         "#vidasana",
         "#energianatural",
         "#manzana",
         "#tipsdesalud"
       ],
-      "estilo_visual": "3D Pixar animation style, vertical 9:16 format, vibrant cinematic lighting, rich textures, cute character design, warm and cheerful atmosphere",
+      "estilo_visual": "3D animated movie style, vertical 9:16 format, vibrant cinematic lighting, rich textures, cute character design, warm and cheerful atmosphere",
       "escenas": [
         {
           "narracion": "¿Cansado y sin batería? ¡Oye, deja ese café y mírame, tengo el combustible perfecto para ti!",

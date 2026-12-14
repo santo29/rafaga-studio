@@ -1,6 +1,6 @@
 """Página «Shorts mágicos»: los mejores momentos de un video largo a partir de su enlace."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QSpinBox
+from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLineEdit, QSpinBox
 
 from motor import shorts
 from motor.idioma import t
@@ -36,14 +36,20 @@ class PaginaShorts(PaginaTrabajo):
         for w in (self.url, self.enfoque, etiqueta(t("Formato"), "sub"), self.formato):
             self.form_lay.addWidget(w)
         self.form_lay.addLayout(fila)
-        self.form_lay.addWidget(etiqueta(t("Usa videos tuyos o con permiso del autor: las redes no pagan por "
-                                           "contenido ajeno."), "sub"))
+        self.permiso = QCheckBox(t("El video es mío o tengo permiso de su autor"))
+        self.form_lay.addWidget(self.permiso)
+        self.form_lay.addWidget(etiqueta(t("Bajar o reutilizar videos de otros sin permiso puede infringir sus "
+                                           "derechos y las normas de la red, y las redes no pagan por contenido "
+                                           "ajeno."), "sub"))
         self.form_lay.addWidget(self.iniciar, 0, Qt.AlignRight)
 
     def _iniciar(self):
         url = self.url.text().strip()
         if not url.startswith("http"):
             return mensaje(self, t("Falta el enlace"), t("Pega el enlace del video largo."))
+        if not self.permiso.isChecked():
+            return mensaje(self, t("Falta tu confirmación"), t("Marca que el video es tuyo o que tienes permiso de su "
+                                                               "autor."))
         self.lanzar(self.iniciar, shorts.generar, url=url, formato=self.formato.valor(),
                     modo="difuminar" if self.modo.currentIndex() else "recortar",
                     cantidad=self.cantidad.value(), dur_min=min(20, self.dur_max.value()), dur_max=self.dur_max.value(),

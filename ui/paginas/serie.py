@@ -8,7 +8,7 @@ from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QScrollArea, QSpinBox, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
-from motor import claves, desde_prompt, ia, nubes, serie
+from motor import claves, desde_prompt, ia, nubes, rutas, serie
 from motor.idioma import t
 from ui.comun import (AccionesResultado, aviso_guardado, boton, descargar, etiqueta, mensaje, mensaje_error,
                       PaginaTrabajo, SelectorFormato, Tarea)
@@ -402,7 +402,10 @@ class PaginaSerie(PaginaTrabajo):
         self.tarea_cuadros.start()
 
     def _abrir_programa(self, ruta: str):
-        subprocess.Popen([ruta])  # ruta de serie.programas(): el programa instalado, nunca algo del usuario o de la IA
+        # ruta de serie.programas(): el programa instalado, nunca algo del usuario o de la IA. En la versión de la
+        # tienda lo abre el Explorador: abierto por la app, Windows guardaría sus ajustes con los de Ráfaga
+        explorador = [str(Path(os.environ["SYSTEMROOT"]) / "explorer.exe")] if rutas.TIENDA else []
+        subprocess.Popen([*explorador, ruta])
         e = self._capitulo()
         if e:  # y la carpeta de los cuadros, para importarlos como secuencia de imágenes
             cuadros = Path(e["carpeta"]) / "cuadros"

@@ -54,10 +54,10 @@ from PySide6.QtSvg import QSvgGenerator, QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QGraphicsDropShadowEffect, QGraphicsItem, QGraphicsRectItem,
                                QGraphicsScene, QGraphicsTextItem)
 
-from . import recursos, seguro
+from . import recursos, rutas, seguro
 from .idioma import t
 
-CARPETA = Path(__file__).resolve().parent.parent / "datos" / "disenos"
+CARPETA = rutas.DATOS / "disenos"
 TAMANOS = {"post": (1080, 1080, t("Post cuadrado")), "historia": (1080, 1920, t("Historia / Reel")),
            "vertical": (1080, 1350, t("Post vertical 4:5")), "miniatura": (1280, 720, t("Miniatura de YouTube")),
            "portada": (1500, 500, t("Portada / banner")), "flyer": (1240, 1754, t("Flyer A4")),

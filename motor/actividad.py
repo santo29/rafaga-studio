@@ -16,10 +16,10 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from . import guardia
+from . import guardia, rutas
 from .idioma import dinero, t
 
-ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "actividad.json"
+ARCHIVO = rutas.DATOS / "actividad.json"
 MAX_LLAMADAS = 600  # las últimas que se guardan con detalle (la página enseña 50)
 DIAS, MESES = 62, 24  # los totales de gasto que se guardan: dos meses de días y dos años de meses
 ORIGEN = "app"  # mcp_server.py lo cambia a «mcp»: cada proceso firma lo que apunta (como en Ráfaga Guardia)

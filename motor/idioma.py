@@ -15,9 +15,10 @@ import tempfile
 from functools import cache
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+from .rutas import PRIVADO, RAIZ
+
 CARPETA = RAIZ / "idiomas"
-AJUSTE = RAIZ / "datos" / "idioma.json"
+AJUSTE = PRIVADO / "idioma.json"
 IDIOMAS = {"es": "Español", "en": "English", "pt": "Português", "fr": "Français"}
 _PAISES = {
     "es": "AR BO CL CO CR CU DO EC ES GQ GT HN MX NI PA PE PR PY SV UY VE",

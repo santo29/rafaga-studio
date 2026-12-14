@@ -407,10 +407,10 @@ class PaginaClaves(QWidget):
     def _refrescar(self):
         self.lista.clear()
         for archivo in claves.apartadas():
-            self.lista.addItem("⚠️ " + t("No se pudo leer un archivo de claves: se guardó aparte, cifrado, en la "
-                                         "carpeta de datos de la app ({archivo}). No lo borres: si sus claves se "
-                                         "pueden leer, la app las recupera sola. Mientras, vuelve a conectar las que "
-                                         "necesites.", archivo=archivo.name))
+            self.lista.addItem("⚠️ " + t("No se pudo leer un archivo de claves: se guardó aparte, cifrado, en "
+                                         "{archivo}. No lo borres: si sus claves se pueden leer, la app las recupera "
+                                         "sola. Mientras, vuelve a conectar las que necesites.",
+                                         archivo=archivo.resolve()))
         for c in claves.publico():
             modelos = " · ".join(f"{USOS_UI.get(u, u)}: {c.get('modelo_' + u)}" for u in c["usos"]
                                  if c.get("modelo_" + u))

@@ -851,10 +851,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     # sin guardar de otra ventana abierta (tiene imagenes/) se respeta
     resto, ajena = edicion.CARPETA / "resto", edicion.nueva_carpeta("otra ventana")
     (resto / "cache").mkdir(parents=True)
+    tuya, vacia = edicion.CARPETA / "mis fotos", edicion.CARPETA / "vacía"  # las que pusiste tú ahí no se tocan
+    (tuya / "cache").mkdir(parents=True)
+    (tuya / "playa.jpg").write_bytes(b"x")
+    vacia.mkdir()
     import app as aplicacion
     from ui.comun import Reproductor
     ventana = aplicacion.Ventana()
-    assert not resto.exists() and ajena.is_dir()
+    assert not resto.exists() and ajena.is_dir() and (tuya / "playa.jpg").is_file() and vacia.is_dir()
     i = next(i for i, pagina in enumerate(ventana.orden) if isinstance(pagina, pe.PaginaEdicion))
     assert ventana.orden[i - 1] is ventana.serie and "Editor de video" in ventana.grupo.buttons()[i].text()
     reproductor = ventana.crear.reproductor

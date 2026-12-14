@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QBoxLayout, QCheck
                                QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QProgressBar, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from motor import claves, diseno, director, herramientas, ia, idioma, memoria, roles, seguro, voz
+from motor import claves, diseno, director, herramientas, ia, idioma, memoria, roles, rutas, seguro, voz
 from motor.idioma import t
 from motor.video import ffmpeg
 from ui.comun import (boton, descargar, etiqueta, mensaje, mensaje_error, Reproductor, se_puede_abrir, seccion,
@@ -30,7 +30,7 @@ from ui.comun import (boton, descargar, etiqueta, mensaje, mensaje_error, Reprod
 from ui.iconos import icono, poner
 
 EJEMPLOS = Path(__file__).resolve().parent.parent.parent / "ejemplos"
-DATOS = EJEMPLOS.parent / "datos"
+DATOS = rutas.DATOS
 CONVERSACION = DATOS / "director.json"  # la conversación con el Director, para seguirla al abrir la app otra vez
 MAX_GUARDADOS = 100  # mensajes en director.json; los de antes pasan enteros a datos/conversaciones/ (ver _archivar)
 ANCHO_CHAT = 900  # la columna del chat y la caja del pedido: a 1920 px, líneas de 1600 px no se leían
@@ -1669,8 +1669,8 @@ class PaginaDirector(QWidget):
         fila.addStretch()
         self.nueva = boton(t("Nueva conversación"))
         self.nueva.setIcon(icono("square-pen"))
-        self.nueva.setToolTip(t("Empieza de cero. Esta conversación no se borra: queda guardada en tu historial "
-                                "(datos/conversaciones). Tus gustos («Memoria del estudio») y lo que hiciste («Mis "
+        self.nueva.setToolTip(t("Empieza de cero. Esta conversación no se borra: queda guardada en tu historial. "
+                                "Tus gustos («Memoria del estudio») y lo que hiciste («Mis "
                                 "proyectos») también se quedan."))
         self.nueva.clicked.connect(self.nueva_conversacion)
         recuerdos = boton(f"🧠  {t('Memoria del estudio')}")

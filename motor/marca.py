@@ -5,10 +5,10 @@ import shutil
 import uuid
 from pathlib import Path
 
-from . import diseno, seguro
+from . import diseno, rutas, seguro
 from .idioma import t
 
-ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "marca.json"
+ARCHIVO = rutas.DATOS / "marca.json"
 CARPETA_LOGO = ARCHIVO.parent / "marca"
 POR_DEFECTO = {"nombre": "", "eslogan": "", "logo": "", "colores": [], "fuente_titulo": "Montserrat",
                "fuente_texto": "Poppins", "tono": ""}

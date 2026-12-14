@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
@@ -586,17 +587,30 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         assert len(texto) > 200 and (archivo == "LICENSE" or not any(m in texto for m in ("`", "**", "## ", "]("))), \
             archivo
         doc.close()
-    # Un enlace a otro documento legal lo abre en su ventana; uno de GitHub no navega a ningún sitio
+    # Un enlace a otro documento legal lo abre en su ventana, por su título; uno suelto no navega a ningún sitio
     doc = legal.ver_documento(padre, "PRIVACIDAD.md")
     antes = len(padre.findChildren(QDialog))
     doc.findChild(QTextBrowser).anchorClicked.emit(QUrl("SECURITY.md#contacto"))
     doc.findChild(QTextBrowser).anchorClicked.emit(QUrl("../../issues"))
     assert len(padre.findChildren(QDialog)) == antes + 1
-    assert padre.findChildren(QDialog)[-1].windowTitle() == "Política de seguridad"
+    otra = padre.findChildren(QDialog)[-1]
+    assert otra.windowTitle() == "Política de seguridad"
+    assert otra.findChild(QTextBrowser).textCursor().block().text() == "Contacto"
+    # Uno a un título del mismo documento lleva a él, y los formularios del proyecto se abren en el navegador
+    texto, abiertos, abrir_real = doc.findChild(QTextBrowser), [], legal.QDesktopServices
+    texto.anchorClicked.emit(QUrl("#en-la-versión-de-microsoft-store"))
+    assert texto.textCursor().block().text() == "En la versión de Microsoft Store"
+    legal.QDesktopServices = SimpleNamespace(openUrl=lambda url: abiertos.append(url.toString()))
+    try:
+        for enlace in (legal.DENUNCIAR, "https://github.com/otro/repo", "https://example.com/"):
+            texto.anchorClicked.emit(QUrl(enlace))
+    finally:
+        legal.QDesktopServices = abrir_real
+    assert abiertos == [legal.DENUNCIAR]
     acerca = legal.acerca_de(padre)
     assert any("Santo Montilla" in w.text() for w in acerca.findChildren(QLabel))
     acerca.close()
-    del doc, acerca, padre  # se destruyen ya, con Qt vivo
+    del doc, texto, otra, acerca, padre  # se destruyen ya, con Qt vivo
     assert "Santo Montilla" in legal.marca() and "GPL-3.0" in legal.marca()
     assert open(Path(inicio.__file__).resolve().parent.parent.parent / "LICENSE",
                 encoding="utf-8").read().lstrip().startswith("GNU GENERAL PUBLIC LICENSE")

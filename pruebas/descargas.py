@@ -204,6 +204,7 @@ from ui.paginas.musica import PaginaMusica  # noqa: E402
 from ui.paginas.nichos import PaginaNichos  # noqa: E402
 from ui.paginas.proyectos import PaginaProyectos  # noqa: E402
 from ui.paginas.shorts import PaginaShorts  # noqa: E402
+from ui.paginas import shorts as pagina_shorts  # noqa: E402
 
 r = Reproductor()
 botones = [b.text() for b in r.findChildren(QPushButton)]
@@ -223,6 +224,20 @@ hecho = bajar(crear.reproductor.acciones, "pechuga.mp4")
 assert hecho.read_bytes() == Path(p["resultados"][0]["archivo"]).read_bytes()
 assert Path(pedidos[-1][0]).parent == carpeta_para(".mp4") and "Pechuga Cordon Bleu 1" in pedidos[-1][0]
 area.close()
+
+# Shorts mágicos no baja nada sin que digas que el video es tuyo o que tienes permiso
+pagina, avisos, lanzados, real = PaginaShorts(), [], [], pagina_shorts.mensaje
+pagina_shorts.mensaje = lambda padre, titulo, texto: avisos.append(titulo)
+pagina.lanzar = lambda *a, **k: lanzados.append(k["url"])
+try:
+    pagina.url.setText("https://vimeo.com/1")
+    pagina.iniciar.click()
+    assert avisos == ["Falta tu confirmación"] and not lanzados
+    pagina.permiso.setChecked(True)
+    pagina.iniciar.click()
+    assert len(avisos) == 1 and lanzados == ["https://vimeo.com/1"]
+finally:
+    pagina_shorts.mensaje = real
 
 # Shorts mágicos (cada short), Anuncios (cada versión): «Descargar» copia el elegido en la lista
 for Pagina, tipo, nombres in ((PaginaShorts, "shorts", ["short_01.mp4", "short_02.mp4", "short_03.mp4"]),

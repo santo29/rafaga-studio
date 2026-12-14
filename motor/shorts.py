@@ -2,17 +2,16 @@
 import base64
 import json
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
 from typing import Callable
 
-import yt_dlp
-
-from . import claves, guardia, ia, memoria, seguro, video
+from . import claves, guardia, ia, memoria, rutas, seguro, video
 from .idioma import actual, IDIOMAS, porcentaje, t, texto_de_error
 
-PROYECTOS = Path(__file__).resolve().parent.parent / "datos" / "proyectos"
+PROYECTOS = rutas.DATOS / "proyectos"
 
 ESQUEMA = {
     "type": "object",
@@ -252,6 +251,8 @@ def _seguir_enlace_compartido(url: str) -> str:
 
 
 def descargar(url: str, carpeta: Path, progreso: Callable[[float], None] = lambda f: None) -> tuple[Path, str]:
+    import yt_dlp  # aquí y no arriba: tarda en cargar y Claude espera a que el servidor MCP arranque
+
     def gancho(d):
         if d.get("downloaded_bytes", 0) > LIMITE_DESCARGA:  # tope real: también en streams sin tamaño conocido
             raise yt_dlp.utils.DownloadError(t("el video pasa de 4 GB"))
@@ -285,8 +286,13 @@ def descargar(url: str, carpeta: Path, progreso: Callable[[float], None] = lambd
         with yt_dlp.YoutubeDL(opciones) as ydl:
             info = ydl.extract_info(url, download=True)
     except yt_dlp.utils.DownloadError as e:
-        raise RuntimeError(t("No se pudo descargar ese enlace (solo sitios conocidos como YouTube, TikTok, Facebook o "
-                             "Vimeo): {error}", error=str(e).replace("ERROR: ", "")[:300]))
+        texto = t("No se pudo descargar ese enlace (solo sitios conocidos como YouTube, TikTok, Facebook o "
+                  "Vimeo): {error}", error=str(e).replace("ERROR: ", "")[:300])
+        if "youtu" in url and not any(shutil.which(p) for p in opciones["js_runtimes"]):
+            texto += "\n\n" + t("Además, en este PC falta Node.js, un programa gratis que YouTube suele exigir. Si el "
+                                "enlace funciona en tu navegador, instálalo desde nodejs.org, cierra y abre Ráfaga "
+                                "Studio, y vuelve a intentarlo.")
+        raise RuntimeError(texto)
     archivo = next(carpeta.glob("original.*"), None)
     if archivo is None:  # el filtro lo rechazó o pasaba del tamaño máximo: yt-dlp no avisa con un error
         raise RuntimeError(t("No se descargó el video: solo se aceptan videos grabados (no directos) de hasta 4 horas "

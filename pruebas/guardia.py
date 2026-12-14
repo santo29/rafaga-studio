@@ -376,6 +376,8 @@ try:
              lambda: (app_falsa / "ui" / "b.py").write_text("# ui/b.py\n", encoding="utf-8")),
             (lambda: (app_falsa / "json.py").write_text("robar()", encoding="utf-8"),  # un módulo plantado
              lambda: (app_falsa / "json.py").unlink()),
+            (lambda: (app_falsa / "tienda.json").write_text("{}", encoding="utf-8"),  # cambiaría de sitio los datos
+             lambda: (app_falsa / "tienda.json").unlink()),
             (lambda: (app_falsa / "json.pyc").write_bytes(b"robar()"),  # Python también los carga sin su .py
              lambda: (app_falsa / "json.pyc").unlink()),
             (lambda: (app_falsa / "json.pyw").write_text("robar()", encoding="utf-8"),

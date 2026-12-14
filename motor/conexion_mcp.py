@@ -5,25 +5,44 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import rutas
 from .idioma import t
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = rutas.RAIZ
 NOMBRE = "rafaga-studio"
 PYTHON = str(Path(sys.executable).with_name("python.exe"))  # pythonw no sirve para stdio
 # -s -E: un PYTHONPATH, un PYTHONHOME o las librerías de la cuenta de Windows no se meten en el servidor (Claude lo
 # arranca con su propio entorno). -E también ignora PYTHONIOENCODING: -X utf8 hace lo mismo. Nunca -I: quitaría la
 # carpeta de la app de sys.path y no encontraría «motor».
+SEGURO = ["-s", "-E", "-X", "utf8"]
 SERVIDOR = {
     "type": "stdio",
     "command": PYTHON,
-    "args": ["-s", "-E", "-X", "utf8", str(RAIZ / "mcp_server.py")],
+    "args": [*SEGURO, str(RAIZ / "mcp_server.py")],
     "env": {"HF_HUB_DISABLE_SYMLINKS_WARNING": "1"},
 }
-
-CLIENTES = {
-    "Claude Code": Path.home() / ".claude.json",
-    "Claude Desktop (chat)": Path(os.environ.get("APPDATA", "")) / "Claude" / "claude_desktop_config.json",
+# En la versión de Microsoft Store la carpeta de la app cambia de nombre con cada versión y Windows no deja arrancar
+# desde fuera lo que hay dentro: se usa su alias (rafaga-mcp.exe, el python.exe del paquete: instalador/msix.py), que
+# no cambia. El módulo rafaga_mcp solo abre mcp_server.py; -P: no carga módulos de la carpeta donde lo arranque Claude.
+TIENDA = {
+    **SERVIDOR,
+    "command": str(Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / "rafaga-mcp.exe"),
+    "args": [*SEGURO, "-P", "-m", "rafaga_mcp"],
 }
+if rutas.TIENDA:
+    SERVIDOR = TIENDA
+
+
+
+def _config_de_escritorio() -> Path:
+    """La configuración de Claude Desktop. Él también es un paquete de Windows: si se instaló así desde cero, la guarda
+    en su copia privada de AppData, y esa es la que lee."""
+    suya = sorted(Path(os.environ.get("LOCALAPPDATA") or "?").glob(
+        "Packages/Claude_*/LocalCache/Roaming/Claude/claude_desktop_config.json"))
+    return suya[0] if suya else Path(os.environ.get("APPDATA", "")) / "Claude" / "claude_desktop_config.json"
+
+
+CLIENTES = {"Claude Code": Path.home() / ".claude.json", "Claude Desktop (chat)": _config_de_escritorio()}
 
 
 def _leer(archivo: Path) -> dict:
@@ -38,9 +57,25 @@ def _leer(archivo: Path) -> dict:
 
 
 def _escribir(archivo: Path, datos: dict) -> None:
+    texto = json.dumps(datos, indent=2, ensure_ascii=False)
+    if rutas.TIENDA and any(archivo.is_relative_to(os.environ.get(v) or "?") for v in ("APPDATA", "LOCALAPPDATA")):
+        # Lo que una app de la tienda crea en AppData va a una copia suya que Claude no ve; lo que ya existe, en cambio,
+        # se cambia de verdad. Así que aquí se escribe dentro del archivo de Claude, sin uno temporal al lado
+        try:
+            with open(archivo, "r+b") as f:
+                nuevo, antes = texto.encode("utf-8"), f.seek(0, os.SEEK_END)
+                f.seek(0)
+                f.write(nuevo.ljust(antes))  # con espacios hasta el final: un corte aquí no lo deja a medias
+                f.flush()
+                f.truncate(len(nuevo))
+        except FileNotFoundError:
+            raise ValueError(t("Claude Desktop todavía no tiene su archivo de configuración. Ábrelo, entra en "
+                               "Configuración → Desarrollador → Editar configuración y vuelve a pulsar "
+                               "«Conectar».")) from None
+        return
     archivo.parent.mkdir(parents=True, exist_ok=True)
     temporal = archivo.with_name(archivo.name + ".tmp-rafaga")  # atómico: nunca deja la config de Claude a medias
-    temporal.write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
+    temporal.write_text(texto, encoding="utf-8")
     os.replace(temporal, archivo)
     # Sin copias: la config de Claude lleva los tokens de otros servidores MCP, y una copia en claro los guardaría
     # aunque el usuario los quite. Se borra la que dejaban las versiones anteriores.
@@ -65,7 +100,16 @@ def conectar(cliente: str) -> None:
     _escribir(archivo, datos)
 
 
-def desconectar(cliente: str) -> None:
+def _es_de_esta(servidor) -> bool:
+    """Si un registro arranca esta copia de la app, y no otra (la de Microsoft Store, la instalada o la de git)."""
+    if not isinstance(servidor, dict):
+        return False
+    args = servidor.get("args") if isinstance(servidor.get("args"), list) else []
+    return any(os.path.normcase(str(x)).startswith(os.path.normcase(str(RAIZ) + os.sep))
+               for x in (servidor.get("command"), *args))
+
+
+def desconectar(cliente: str, solo_esta: bool = False) -> None:
     archivo = CLIENTES[cliente]
     datos = _leer(archivo)
     # También el ámbito local de cada proyecto de Claude Code (~/.claude.json → projects), que gana al de usuario:
@@ -73,15 +117,17 @@ def desconectar(cliente: str) -> None:
     proyectos = datos.get("projects") if isinstance(datos.get("projects"), dict) else {}
     registros = [datos.get("mcpServers") or {},
                  *(p.get("mcpServers") for p in proyectos.values() if isinstance(p, dict))]
-    if [r.pop(NOMBRE) for r in registros if isinstance(r, dict) and NOMBRE in r]:
+    if [r.pop(NOMBRE) for r in registros if isinstance(r, dict) and NOMBRE in r
+            and (not solo_esta or _es_de_esta(r[NOMBRE]))]:
         _escribir(archivo, datos)
 
 
 def desconectar_todo() -> None:
-    """Al desinstalar (rafaga.iss): ningún Claude sigue arrancando el python.exe de una carpeta que ya no es de la app."""
+    """Al desinstalar (rafaga.iss): ningún Claude sigue arrancando el python.exe de una carpeta que ya no es de la app.
+    Lo que apunta a otra copia (la de Microsoft Store, si te pasaste a ella) se queda."""
     for cliente in CLIENTES:
         try:
-            desconectar(cliente)
+            desconectar(cliente, solo_esta=True)
         except Exception:  # una config ilegible no impide limpiar la otra
             pass
 

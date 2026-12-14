@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El manifiesto del paquete de Microsoft Store. instalador/msix.py cambia {VERSION}. La identidad (Identity y
+     PublisherDisplayName) es la que dio Partner Center al reservar el nombre: si cambia algo, la tienda rechaza el
+     paquete. «RfagaStudio» va sin la á a propósito. Los idiomas son los de la ficha de la tienda. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+         xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap5 desktop4 rescap">
+  <Identity Name="santomontilla.RfagaStudio" Version="{VERSION}" ProcessorArchitecture="x64"
+            Publisher="CN=15B1263A-5ABA-4073-9432-1DB2703B5EC6" />
+  <Properties>
+    <DisplayName>Ráfaga Studio</DisplayName>
+    <PublisherDisplayName>santo montilla</PublisherDisplayName>
+    <Logo>assets\tienda\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="es" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="webcam" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+  <Applications>
+    <Application Id="RafagaStudio" Executable="Rafaga.exe" EntryPoint="Windows.FullTrustApplication"
+                 desktop4:SupportsMultipleInstances="true">
+      <uap:VisualElements DisplayName="Ráfaga Studio" BackgroundColor="#0F0F13"
+                          Description="Estudio creativo con IA: videos, diseños, música y dibujos animados en tu PC"
+                          Square150x150Logo="assets\tienda\Square150x150Logo.png"
+                          Square44x44Logo="assets\tienda\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Con qué arranca Claude el servidor MCP: ver motor/conexion_mcp.py e instalador/rafaga_mcp.py -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="python\tools\python.exe"
+                        EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="rafaga-mcp.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

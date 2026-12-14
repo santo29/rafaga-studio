@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCo
                                QMessageBox,
                                QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
-from motor import claves, diseno_ia, guardia, idioma
+from motor import claves, diseno_ia, guardia, idioma, rutas
 from motor.idioma import t
 from ui import iconos, legal
 from ui.brillo import Brillo
@@ -26,7 +26,7 @@ from ui.paginas.anuncios import PaginaAnuncios
 from ui.paginas.cabina import PaginaCabina
 from ui.paginas.claves import PaginaClaves
 from ui.paginas.crear import PaginaCrear
-from ui.paginas.director import DATOS, PAGINA, PaginaDirector
+from ui.paginas.director import PAGINA, PaginaDirector
 from ui.paginas.diseno import PaginaDiseno
 from ui.paginas.edicion import PaginaEdicion
 from ui.paginas.guardia import BLOQUEADO, COLORES, ESCUDOS, PaginaGuardia, TITULOS
@@ -403,7 +403,7 @@ if __name__ == "__main__":
     if traductor.load(f"qtbase_{'pt_BR' if idioma.actual() == 'pt' else idioma.actual()}",
                       QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(traductor)
-    candado = una_sola_copia(DATOS, reinicio="--reinicio" in sys.argv[1:])
+    candado = una_sola_copia(rutas.PRIVADO, reinicio="--reinicio" in sys.argv[1:])
     if candado is None:
         mensaje(None, "Ráfaga Studio", t("Ráfaga Studio ya está abierta o todavía se está cerrando. Búscala en la "
                                          "barra de tareas, o espera un momento y vuelve a abrirla."))
@@ -411,13 +411,16 @@ if __name__ == "__main__":
     if legal.pendiente() and not legal.aviso_inicial():  # el aviso de privacidad y los términos, al primer uso
         sys.exit(0)
     # yt-dlp (y yt-dlp-ejs, su parte para YouTube: tienen que subir juntos) se actualiza solo y en segundo plano
+    # En la de Microsoft Store no: su carpeta es de solo lectura, y llega nuevo con cada versión de la app.
     # (YouTube cambia a menudo). Solo versiones ya compiladas (nada de ejecutar código de instalación), publicadas hace
     # 7 días o más (si una sale maliciosa, da tiempo a retirarla) y sin dependencias nuevas sin fijar (--no-deps).
     # Riesgo aceptado y escrito en SECURITY.md: lo demás va fijado con su hash en requirements.lock.
-    QProcess.startDetached(str(Path(sys.executable).with_name("pythonw.exe")),
-                           ["-s", "-E", "-m", "pip", "install", "--isolated", "-q", "-U", "--no-deps",
-                            "--disable-pip-version-check", "--only-binary", ":all:",
-                            "--uploaded-prior-to", "P7D", "yt-dlp", "yt-dlp-ejs"])
+    if not rutas.TIENDA:
+        import yt_dlp  # noqa: F401  (cargado antes de que pip lo cambie: a medias fallaría la primera descarga)
+        QProcess.startDetached(str(Path(sys.executable).with_name("pythonw.exe")),
+                               ["-s", "-E", "-m", "pip", "install", "--isolated", "-q", "-U", "--no-deps",
+                                "--disable-pip-version-check", "--only-binary", ":all:",
+                                "--uploaded-prior-to", "P7D", "yt-dlp", "yt-dlp-ejs"])
     ventana = Ventana()
     ventana.show()
     # La conversación de la última vez (aquí y no en la ventana: las pruebas no la leen), con la ventana ya abierta:

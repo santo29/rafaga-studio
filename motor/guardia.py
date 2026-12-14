@@ -9,6 +9,7 @@ import importlib.machinery
 import json
 import os
 import re
+import stat
 import threading
 import time
 import traceback
@@ -17,10 +18,11 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from . import rutas
 from .idioma import IDIOMAS, actual, t
 
-RAIZ = Path(__file__).resolve().parent.parent
-ARCHIVO = RAIZ / "datos" / "guardia.json"
+RAIZ = rutas.RAIZ
+ARCHIVO = rutas.PRIVADO / "guardia.json"
 MANIFIESTO = RAIZ / "integridad.json"  # lo pone el instalador (instalador/integridad.py); sin él, modo desarrollo
 MAX_EVENTOS = 500
 GRAVEDADES = ("alta", "media", "baja")
@@ -191,7 +193,7 @@ def _reglas(datos: dict, evento: dict) -> None:
     if evento["tipo"] == "integridad" and evento["gravedad"] == "alta":
         # con el paso a seguir: sale en la notificación, en la página y en lo que rechazan el MCP y el Director
         motivo = t("El código de la app cambió desde que se instaló (puede ser un programa malicioso).") + " " + t(
-            "Pasa el antivirus de Windows y reinstala Ráfaga Studio (tus proyectos y claves se quedan).")
+            "Pasa el antivirus de Windows y reinstala Ráfaga Studio (tus proyectos se quedan).")
     elif evento["tipo"] == "mcp_no":
         # solo los de después del último desbloqueo (el historial va en orden): esos ya los perdonó una persona
         eventos = datos["eventos"]
@@ -351,7 +353,8 @@ def huellas(raiz: Path = RAIZ, sueltos: bool = False) -> dict[str, str]:
     .pyw, .pyc o .pyd suelto en la carpeta de la app (un «json.pyc» ahí se cargaría en lugar del json de Python),
     una carpeta con __init__ (un paquete plantado; ejemplos/ no lo tiene) y un .pyc o .pyd junto al código de motor
     y ui (un .pyd se carga antes que su .py). Lo de __pycache__ no se mira: ver los límites en SECURITY.md."""
-    archivos = [raiz / n for n in RAIZ_CODIGO if (raiz / n).is_file()]
+    # tienda.json cambia dónde están los datos (motor/rutas.py): plantado en otra versión, es un archivo de más
+    archivos = [raiz / n for n in (*RAIZ_CODIGO, "tienda.json") if (raiz / n).is_file()]
     archivos += [p for c in CARPETAS_CODIGO for p in sorted((raiz / c).rglob("*.py"))]
     if sueltos:
         sufijos = tuple(importlib.machinery.all_suffixes())  # .py, .pyw, .pyc, .pyd y .cp314-win_amd64.pyd
@@ -399,7 +402,7 @@ def revisar_integridad() -> dict:
               "más: {sobran} ({ejemplos}).", cambiados=len(cambiados), faltan=len(faltan), sobran=len(sobran),
               ejemplos=", ".join((cambiados + faltan + sobran)[:3]))
     registrar("integridad", "alta", texto, "app")  # sin el paso a seguir: así los nombres de archivo no se cortan
-    paso = t("Pasa el antivirus de Windows y reinstala Ráfaga Studio (tus proyectos y claves se quedan).")
+    paso = t("Pasa el antivirus de Windows y reinstala Ráfaga Studio (tus proyectos se quedan).")
     return {"estado": "peligro", "texto": f"{texto} {paso}"}
 
 
@@ -428,6 +431,9 @@ def _claves() -> dict:
 def _carpeta() -> dict | None:
     if not MANIFIESTO.exists():
         return None  # modo desarrollo: ya lo dice la línea de la integridad
+    if rutas.TIENDA:
+        return {"estado": "ok", "texto": t("La app viene de Microsoft Store: Windows protege su carpeta y los "
+                                           "programas sin permiso de administrador no pueden cambiar su código.")}
     if _instalada():
         return {"estado": "ok", "texto": t("La app está instalada dentro de tu perfil, donde otras cuentas del PC no "
                                            "pueden cambiar su código.")}
@@ -438,11 +444,31 @@ def _carpeta() -> dict | None:
 _ENV_APP = {"PYTHONIOENCODING", "HF_HUB_DISABLE_SYMLINKS_WARNING", "PYTHONNOUSERSITE"}  # el env que escribió la app
 
 
+def _igual(servidor, args: list[str], otro: dict) -> bool:
+    """Si un registro arranca justo lo mismo que otro (en las rutas, Windows no distingue mayúsculas)."""
+    return (os.path.normcase(str(servidor.get("command"))) == os.path.normcase(otro["command"])
+            and args[:-1] == otro["args"][:-1] and os.path.normcase(args[-1]) == os.path.normcase(otro["args"][-1]))
+
+
+def _alias(ruta) -> bool | None:
+    """Si un .exe de la carpeta de alias es uno de verdad, de los que pone Windows, y no un programa con ese nombre
+    (ahí puede escribir cualquiera de tu cuenta). None: no está (apagado en Windows, o app desinstalada)."""
+    try:
+        return os.lstat(ruta).st_reparse_tag == stat.IO_REPARSE_TAG_APPEXECLINK
+    except FileNotFoundError:
+        return None
+    except (OSError, AttributeError):  # no se deja mirar, o no es Windows
+        return False
+
+
 def _otra_copia(servidor) -> Path | None:
     """La carpeta de OTRA copia de Ráfaga Studio a la que apunta el registro (la de desarrollo y la instalada, p. ej.):
     su propio Python y su mcp_server.py, dentro de una carpeta que tiene la app. ponytail: quien puede crear una carpeta
     así también puede registrarla; por eso no es «ok» sino un aviso que dice qué carpeta es."""
+    from . import conexion_mcp
     args = [str(a) for a in servidor["args"]] if isinstance(servidor.get("args"), list) else []
+    if args and _igual(servidor, args, conexion_mcp.TIENDA):  # la de Microsoft Store, que se arranca por su alias
+        return None if rutas.TIENDA else Path(conexion_mcp.TIENDA["command"])
     if not args or Path(args[-1]).name.lower() != "mcp_server.py":
         return None
     carpeta = Path(args[-1]).parent
@@ -456,7 +482,8 @@ def _otra_copia(servidor) -> Path | None:
 
 def _registro(servidor) -> str:
     """ok: justo lo que escribe «Conectar»; aviso: lo que escribían versiones anteriores (sin -s -E); otra: lo mismo, pero
-    de otra copia de Ráfaga Studio en este PC; peligro: cualquier otra cosa. No basta mirar el principio y el final: un
+    de otra copia de Ráfaga Studio en este PC; apagado: el de la tienda, pero Windows no tiene su alias; peligro:
+    cualquier otra cosa. No basta mirar el principio y el final: un
     -c o un script delante del mcp_server.py corren otro código, y un env con HTTPS_PROXY pasaría tus llamadas con
     claves por el proxy de otro (-E solo quita las PYTHON*)."""
     from . import conexion_mcp
@@ -464,13 +491,17 @@ def _registro(servidor) -> str:
         return "peligro"
     args = [str(a) for a in servidor["args"]] if isinstance(servidor.get("args"), list) else []
     env = servidor.get("env") or {}
-    if (not args or servidor.get("type", "stdio") != "stdio" or not isinstance(env, dict) or set(env) - _ENV_APP
-            or tuple(args[:-1]) not in (tuple(conexion_mcp.SERVIDOR["args"][:-1]), ())):
+    if not args or servidor.get("type", "stdio") != "stdio" or not isinstance(env, dict) or set(env) - _ENV_APP:
         return "peligro"
-    if (os.path.normcase(str(servidor.get("command"))) != os.path.normcase(conexion_mcp.PYTHON)
-            or os.path.normcase(args[-1]) != os.path.normcase(str(RAIZ / "mcp_server.py"))):
-        return "otra" if _otra_copia(servidor) else "peligro"
-    return "ok" if args[:-1] else "aviso"
+    de_la_tienda = _igual(servidor, args, conexion_mcp.TIENDA)
+    if de_la_tienda and not (alias := _alias(servidor["command"])):
+        return "peligro" if alias is False else "apagado"
+    if _igual(servidor, args, conexion_mcp.SERVIDOR):
+        return "ok"
+    if args[:-1] in (conexion_mcp.SEGURO, [], conexion_mcp.TIENDA["args"][:-1]) and _otra_copia(servidor):
+        return "otra"
+    sin_modo_seguro = {"command": conexion_mcp.PYTHON, "args": [str(RAIZ / "mcp_server.py")]}
+    return "aviso" if _igual(servidor, args, sin_modo_seguro) else "peligro"
 
 
 def _mcp() -> list[dict]:
@@ -497,6 +528,11 @@ def _mcp() -> list[dict]:
             resultados.append({"estado": "peligro", "texto": t(
                 "{cliente} arranca «{nombre}» con otro programa o desde otra carpeta: pulsa «Desconectar» y «Conectar» "
                 "en «Conexión MCP».", cliente=cliente, nombre=conexion_mcp.NOMBRE)})
+        elif "apagado" in estados:
+            resultados.append({"estado": "aviso", "texto": t(
+                "{cliente} usa la versión de Microsoft Store, pero Windows no encuentra su alias «rafaga-mcp.exe». Si "
+                "la tienes instalada, actívalo en la Configuración de Windows, en «Alias de ejecución de "
+                "aplicaciones»; si no, pulsa «Desconectar» y «Conectar» en «Conexión MCP».", cliente=cliente)})
         elif "otra" in estados:
             resultados.append({"estado": "aviso", "texto": t(
                 "{cliente} usa otra copia de Ráfaga Studio ({carpeta}). Si quieres que use esta, pulsa «Desconectar» "

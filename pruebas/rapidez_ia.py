@@ -15,6 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
 import anthropic  # noqa: E402
 import httpx  # noqa: E402
+import yt_dlp  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from motor import actividad, claves, diseno, director, ia, memoria, nichos  # noqa: E402
@@ -83,8 +84,8 @@ def web_lenta(pregunta, plazo=300):
     return "En TikTok explotan las recetas de 1 minuto."
 
 
-reales = nichos.yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json, nichos.PLAZO_FECHAS, nichos.PLAZO_WEB, claves.para
-nichos.yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json = YDLFalso, web_lenta, analizar
+reales = yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json, nichos.PLAZO_FECHAS, nichos.PLAZO_WEB, claves.para
+yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json = YDLFalso, web_lenta, analizar
 nichos.PLAZO_FECHAS = 1.5
 claves.para = lambda uso: {"proveedor": "groq", "clave": "gsk_prueba"}  # con clave: la IA ve los 80 videos
 try:
@@ -149,7 +150,7 @@ try:
     assert r["avisos"] == ["La investigación en internet falló (Claude no tiene saldo.): el análisis siguió solo con "
                            "YouTube."], r["avisos"]
 finally:
-    (nichos.yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json, nichos.PLAZO_FECHAS, nichos.PLAZO_WEB,
+    (yt_dlp.YoutubeDL, ia.investigar_web, ia.texto_json, nichos.PLAZO_FECHAS, nichos.PLAZO_WEB,
      claves.para) = reales
 
 # Un hilo que tarda más que su plazo no frena a los demás ni se espera (y uno que falla no tumba nada)

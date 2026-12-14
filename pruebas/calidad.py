@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx
 import numpy as np
+import yt_dlp
 
 os.environ.setdefault("RAFAGA_IDIOMA", "es")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -405,18 +406,24 @@ class SinBajar:  # yt-dlp falso: solo mira con qué opciones se abre
         return False
 
     def extract_info(self, url, download):
-        raise shorts.yt_dlp.utils.DownloadError("sin red en las pruebas")
+        raise yt_dlp.utils.DownloadError("sin red en las pruebas")
 
 
-opciones_vistas, real = [], shorts.yt_dlp.YoutubeDL
-shorts.yt_dlp.YoutubeDL = SinBajar
-try:
-    shorts.descargar("https://www.youtube.com/watch?v=x", tmp)
-    raise AssertionError("debió fallar")
-except RuntimeError:
+opciones_vistas, real, which = [], yt_dlp.YoutubeDL, shorts.shutil.which
+yt_dlp.YoutubeDL = SinBajar
+try:  # el error de verdad se dice siempre; en YouTube y sin Node en el PC, además que puede ser eso
+    for url, node, dice_node in (("https://www.youtube.com/watch?v=x", None, True),
+                                 ("https://www.youtube.com/watch?v=x", "node.exe", False),
+                                 ("https://vimeo.com/1", None, False)):
+        shorts.shutil.which = lambda programa, *a, node=node, **k: node
+        try:
+            shorts.descargar(url, tmp)
+            raise AssertionError("debió fallar")
+        except RuntimeError as e:
+            assert "sin red en las pruebas" in str(e) and ("nodejs.org" in str(e)) is dice_node, (url, node, e)
     assert opciones_vistas[0]["noprogress"] is True and opciones_vistas[0]["quiet"] is True  # sin barra en consola
 finally:
-    shorts.yt_dlp.YoutubeDL = real
+    yt_dlp.YoutubeDL, shorts.shutil.which = real, which
 
 # ---------- 5. crear_video: la duración pedida y el «¿» en los subtítulos ----------
 largas = [{"narracion": "Esta es la primera frase de la escena con datos. Y esta es la segunda frase, más larga "

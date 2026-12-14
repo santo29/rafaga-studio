@@ -11,10 +11,10 @@ from pathlib import Path
 
 import httpx
 
-from . import guardia
+from . import guardia, rutas
 from .idioma import t
 
-ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "claves.json"
+ARCHIVO = rutas.PRIVADO / "claves.json"
 
 # Proveedores compatibles con la API de OpenAI (texto). base = URL del endpoint.
 OPENAI_COMPAT = {
@@ -632,8 +632,8 @@ def _leer_para_cambiar() -> dict:
                                                      "otro PC?): la app siguió sin ellas."))
         raise ValueError(t("Windows no puede descifrar ahora tus claves guardadas (¿abriste la app desde otra cuenta "
                            "u otro PC?). No se tocan: cierra la sesión de Windows, vuelve a entrar y prueba otra "
-                           "vez. Si tus claves vienen de otro PC, saca el archivo claves.json de la carpeta «datos» de la app y "
-                           "vuelve a conectarlas en «Claves de IA».")) from None
+                           "vez. Si tus claves vienen de otro PC, saca de su carpeta el archivo {archivo} "
+                           "y vuelve a conectarlas en «Claves de IA».", archivo=ARCHIVO.resolve())) from None
 
 
 def apartadas() -> list[Path]:

@@ -27,7 +27,7 @@ from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QGraphicsScene, QGraphicsView,
                                QGridLayout, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget)
 
-from motor import edicion, seguro, video
+from motor import edicion, rutas, seguro, video
 from motor.idioma import t
 from ui import iconos
 from ui.comun import ComboCorto, Segmentos, boton, etiqueta, mensaje, mensaje_error
@@ -49,14 +49,15 @@ _CONSENTIMIENTO = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessMa
 
 def permiso_denegado(que: str) -> bool:
     """Si la privacidad de Windows no deja usar la cámara (que="webcam") o el micrófono ("microphone") a esta app: el
-    interruptor del equipo (HKLM), el de las apps y el de las apps de escritorio (HKCU). Solo lee el registro; si no
+    interruptor del equipo (HKLM), el de las apps y el de las apps de escritorio o, en la versión de la tienda, el
+    propio de Ráfaga Studio (HKCU). Solo lee el registro; si no
     se puede leer (u otro sistema), False: si de verdad está bloqueado, lo dice el error de la cámara."""
     try:
         import winreg
     except ImportError:
         return False
     for raiz, ruta in ((winreg.HKEY_LOCAL_MACHINE, que), (winreg.HKEY_CURRENT_USER, que),
-                       (winreg.HKEY_CURRENT_USER, que + r"\NonPackaged")):
+                       (winreg.HKEY_CURRENT_USER, que + "\\" + (rutas.TIENDA and rutas.familia() or "NonPackaged"))):
         try:
             with winreg.OpenKey(raiz, f"{_CONSENTIMIENTO}\\{ruta}") as clave:
                 if str(winreg.QueryValueEx(clave, "Value")[0]).strip().lower() == "deny":
@@ -69,6 +70,14 @@ def permiso_denegado(que: str) -> bool:
 def aviso_privacidad(que: str) -> str:
     """Dónde se activa en Windows lo que falta (que: "webcam" o "microphone"). Windows 10 llama de otra forma a la
     página y a sus interruptores que Windows 11 (compilación 22000 o más)."""
+    if rutas.TIENDA:  # la de la tienda tiene su propio interruptor, con su nombre
+        if que == "webcam":
+            return t("Windows no deja a Ráfaga Studio usar la cámara. En la Configuración de Windows, busca la página "
+                     "de privacidad de la cámara, activa Ráfaga Studio en la lista de aplicaciones y vuelve a "
+                     "intentarlo.")
+        return t("Windows no deja a Ráfaga Studio usar el micrófono. En la Configuración de Windows, busca la página "
+                 "de privacidad del micrófono, activa Ráfaga Studio en la lista de aplicaciones y vuelve a "
+                 "intentarlo.")
     win10 = sys.platform == "win32" and sys.getwindowsversion().build < 22000
     if que == "webcam" and win10:
         return t("Windows no deja a Ráfaga Studio usar la cámara. Actívala en Configuración → Privacidad → Cámara "

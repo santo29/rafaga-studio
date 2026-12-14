@@ -29,7 +29,8 @@ from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCh
                                QListView, QListWidget, QMessageBox, QProgressBar, QScrollArea, QSizePolicy, QSlider,
                                QSplitter, QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
-from motor import claves, colocar_voz, desde_prompt, diseno, edicion, guardia, ia, marca, nube, recursos, seguro, video
+from motor import (claves, colocar_voz, desde_prompt, diseno, edicion, guardia, ia, marca, nube, recursos, rutas,
+                   seguro, video)
 from motor.idioma import dinero, t
 from ui.comun import (archivo_valido, aviso_guardado, boton, ComboCorto, elegir_voz, etiqueta, mensaje, mensaje_error,
                       si_cuesta,
@@ -153,6 +154,14 @@ class _Columna(QVBoxLayout):
     QScrollArea de app.py deja la página del alto de la ventana, como CapCut; con él la estiraba a su alto preferido
     y a 1280×720 la línea de tiempo y lo de abajo de los paneles quedaban fuera de la pantalla."""
     def hasHeightForWidth(self):
+        return False
+
+
+def _solo_cache(carpeta: Path) -> bool:
+    """Si en la carpeta de un video no queda más que su caché. Una que no se deja mirar no es nuestra."""
+    try:
+        return [x.name for x in carpeta.iterdir()] == ["cache"]
+    except OSError:
         return False
 
 
@@ -1907,19 +1916,26 @@ class PaginaEdicion(QWidget):
         if not self.tareas:
             # + lo que dejó un borrado a medias: sin imagenes/ (nueva_carpeta siempre la crea) porque rmtree sí la
             # borró, pero una miniatura o un proxy tenía abierto un archivo de cache/ o la volvió a crear
-            for c in self._sin_guardar | {c for c in edicion.CARPETA.glob("*/") if not (c / "imagenes").exists()}:
+            # (solo si no queda nada más: una carpeta que pusiste tú ahí no se toca)
+            restos = () if rutas.TIENDA else filter(_solo_cache, edicion.CARPETA.glob("*/"))  # ahí, sin cache/
+            for c in self._sin_guardar | set(restos):
                 if c.parent == edicion.CARPETA and not (c / "proyecto.json").exists():  # solo las que hizo _carpeta
                     if any(any((c / sub).glob("*")) for sub in ("grabaciones", "voces", "avatares")):
                         # Tus grabaciones, voces IA y avatares (ya pagados) no se borran nunca solos: de un video así
                         # solo se va la caché, y al abrir el editor no se ofrece recuperarlo (se descartó a propósito)
-                        shutil.rmtree(c / "cache", ignore_errors=True)
+                        shutil.rmtree(edicion.cache_de(c), ignore_errors=True)
                         try:
                             (c / edicion.NO_RECUPERAR).touch()
                         except OSError:
                             pass
                     else:
+                        shutil.rmtree(edicion.cache_de(c), ignore_errors=True)
                         shutil.rmtree(c, ignore_errors=True)
             self._sin_guardar.clear()
+            if rutas.TIENDA:  # ahí la caché va aparte: la de un proyecto que ya borraste no sirve para nada
+                for c in (rutas.PRIVADO / "cache").glob("*/"):
+                    if not (edicion.CARPETA / c.name).exists():
+                        shutil.rmtree(c, ignore_errors=True)
 
     def _descartar_ok(self):
         """Antes de Nuevo, Abrir, Editar o cerrar: con cambios sin guardar, «Guardar», «No guardar» o «Cancelar» (un

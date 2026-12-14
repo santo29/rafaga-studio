@@ -26,6 +26,11 @@
 #if Exec(AddBackslash(SourcePath) + "..\.venv\Scripts\python.exe", "-s -E instalador\licencia.py", AddBackslash(SourcePath) + "..", 1, 0) != 0
   #error No se pudo generar dist\licencia.rtf: ejecuta .venv\Scripts\python.exe -s -E instalador\licencia.py y mira el error
 #endif
+; Las librerías de Visual C++ de Microsoft (instalador\visual_c.py): sin ellas, en un PC que no las tenía, fallaban
+; «Separar voz y pista» y la transcripción desde Claude. Si una librería pide otra que no está en la lista, no se compila.
+#if Exec(AddBackslash(SourcePath) + "..\.venv\Scripts\python.exe", "-s -E instalador\visual_c.py", AddBackslash(SourcePath) + "..", 1, 0) != 0
+  #error No se pudo preparar dist\visual-c: ejecuta .venv\Scripts\python.exe -s -E instalador\visual_c.py y mira el error
+#endif
 
 [Setup]
 AppId={{F4E4489A-13B7-423F-8FA7-A074C052C272}
@@ -226,6 +231,8 @@ Source: "..\ejemplos\*"; DestDir: "{app}\ejemplos"; Excludes: "__pycache__,*.pyc
 Source: "https://api.nuget.org/v3-flatcontainer/python/{#PythonVersion}/python.{#PythonVersion}.nupkg"; \
   DestName: "python.zip"; DestDir: "{app}\python"; Hash: "{#PythonSha256}"; ExternalSize: {#PythonTamano}; \
   Flags: external download extractarchive recursesubdirs ignoreversion
+; Al lado de python.exe y después de él. Sin ignoreversion: si Python trae una más nueva, se queda la suya
+Source: "..\dist\visual-c\*.dll"; DestDir: "{app}\python\tools"
 
 [Icons]
 ; -E: un PYTHONPATH o PYTHONHOME que otro programa dejó en Windows no se mete en el Python de la app

@@ -629,10 +629,45 @@ iss = (RAIZ / "instalador" / "rafaga.iss").read_text(encoding="utf-8-sig")
 assert "DisableDirPage=yes" in iss and "function PrepareToInstall" in iss and "{localappdata}" in iss
 assert "[UninstallRun]" in iss and "conexion_mcp.desconectar_todo()" in iss
 assert "-s -E -m pip install --isolated --no-cache-dir --only-binary :all:" in iss
+# Y lleva las librerías de Visual C++, al lado de python.exe y después de él (PyTorch las pide y hay PC sin ellas);
+# antes de compilar se mira que no falte ninguna que pida una librería y que no venga ya en su misma carpeta
+activas = [x for x in iss.splitlines() if not x.startswith(";")]  # un comentario no cuenta
+orden = [i for i, x in enumerate(activas) if "{#PythonVersion}.nupkg" in x
+         or x == 'Source: "..\\dist\\visual-c\\*.dll"; DestDir: "{app}\\python\\tools"']
+assert len(orden) == 2 and ".nupkg" in activas[orden[0]]
+assert any(x.startswith("#if Exec(") and "instalador\\visual_c.py" in x and x.endswith("!= 0") for x in activas)
+sys.path.insert(0, str(RAIZ / "instalador"))
+from unittest import mock  # noqa: E402
+
+import visual_c  # noqa: E402
+
+libreria = carpeta_prueba / "site" / "torch"
+libreria.mkdir(parents=True)
+(libreria / "c10.dll").write_bytes(b"MZ\0VCRUNTIME140_THREADS.dll\0msvcp140.dll\0KERNEL32.dll\0")
+(libreria / "msvcp140.dll").write_bytes(b"MZ")
+assert visual_c.pedidas(libreria.parent) == {"vcruntime140_threads": str(Path("torch/c10.dll"))}
+assert {"vcruntime140_threads", "msvcp140_atomic_wait", "vcomp140"} <= set(visual_c.VISUAL_C)
+
+
+def copiar_visual_c(estado="Valid", firma="CN=Microsoft Corporation, O=Microsoft Corporation", version="14.1"):
+    """copiar() con un PowerShell de mentira que contesta esto de la última y lo correcto de las demás. ¿La acepta?"""
+    buena = "Valid|CN=Microsoft Corporation, O=Microsoft Corporation|14.1"
+    lineas = [f"{n}|{buena}" for n in visual_c.VISUAL_C[:-1]] + [f"{visual_c.VISUAL_C[-1]}|{estado}|{firma}|{version}"]
+    with mock.patch.object(visual_c.shutil, "copy2"), mock.patch.object(
+            visual_c.subprocess, "run", return_value=mock.Mock(stdout="\n".join(lineas), stderr="")):
+        try:
+            visual_c.copiar(carpeta_prueba / "visual-c")
+        except SystemExit:
+            return False
+    return True
+
+
+assert copiar_visual_c()
+assert not copiar_visual_c(estado="HashMismatch") and not copiar_visual_c(estado="NotSigned", firma="")
+assert not copiar_visual_c(firma="CN=Otro, O=Otro") and not copiar_visual_c(version="14.2")
 
 # 30. actualizar_lock: la cuarentena de 7 días mira el archivo MÁS NUEVO de la versión (PyPI deja subir archivos a
 # una versión vieja), y en el índice de PyTorch (sin fechas) un archivo nuevo de una versión ya fijada es «reciente»
-sys.path.insert(0, str(RAIZ / "instalador"))
 import actualizar_lock  # noqa: E402
 
 ahora = time.time()

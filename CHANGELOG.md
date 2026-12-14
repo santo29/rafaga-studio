@@ -47,6 +47,8 @@ All notable changes to Ráfaga Studio are documented in this file.
 
 - Claude could give up on Ráfaga Studio with "connection timed out": the MCP server took 20 to 40 seconds to load on a
   busy PC, and Claude waits 30. Now it answers Claude's greeting in about a second and finishes loading afterwards.
+- The installer brings the Microsoft Visual C++ libraries that the AI needs. On a PC without them, splitting a song into
+  vocals and backing track failed, and transcribing could fail when Claude asked for it.
 - When a YouTube link fails in "Magic Shorts" and the PC has no Node.js (YouTube usually requires it), the error says so
   besides its real reason.
 - Uninstalling the app only removes its own connection to Claude, not the one of another copy of Ráfaga Studio.

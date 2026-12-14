@@ -325,7 +325,9 @@ Todavía no. Está en el plan de trabajo.
 
 ## Desarrollo
 
-Requiere Python 3.14. Se recomienda [Node.js](https://nodejs.org) para las descargas de YouTube.
+Requiere Python 3.14 y las librerías gratuitas de
+[Microsoft Visual C++](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (x64; casi todos los PC ya las
+tienen, y el instalador las trae). Se recomienda [Node.js](https://nodejs.org) para las descargas de YouTube.
 
 ```bat
 git clone https://github.com/santo29/rafaga-studio.git

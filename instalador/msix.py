@@ -34,6 +34,7 @@ sys.path.insert(0, str(RAIZ))
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 
+import visual_c  # noqa: E402
 from motor import guardia  # noqa: E402
 
 ISS = (RAIZ / "instalador" / "rafaga.iss").read_text("utf-8-sig")
@@ -69,9 +70,6 @@ PYSIDE = ("*.py", "py.typed", "support/*", "pyside6.abi3.dll", "opengl32sw.dll",
           *(f"Qt6{m}.dll" for m in QT),
           *(f"plugins/{c}/*" for c in ("iconengines", "imageformats", "multimedia", "networkinformation", "platforms",
                                        "styles", "tls")))
-# torch las pide y Windows no siempre las trae: al lado de python.exe, donde las encuentra cualquier librería
-VISUAL_C = ("concrt140", "msvcp140", "msvcp140_1", "msvcp140_2", "msvcp140_atomic_wait", "vcomp140", "vcruntime140",
-            "vcruntime140_1", "vcruntime140_threads")
 SE_ACTUALIZAN = {"yt-dlp", "yt-dlp-ejs"}  # la copia instalada los renueva sola (app.py)
 # Los tres archivos de Python 3.14.9 que sus autores no metieron en su catálogo firmado (leídos: son los suyos). Con
 # otra versión de Python hay que mirarlos otra vez
@@ -138,8 +136,7 @@ def copiar_python(origen: Path) -> None:
             (destino / rel).mkdir(parents=True, exist_ok=True)
             for a in dentro:
                 shutil.copy2(Path(base) / a, destino / rel / a)
-    for dll in VISUAL_C:
-        shutil.copy2(WINDOWS / "System32" / f"{dll}.dll", destino / f"{dll}.dll")
+    visual_c.copiar(destino)
 
 
 def comprobar_copia(site: Path) -> None:
@@ -192,7 +189,7 @@ def comprobar_ejecutables() -> None:
            "$m | ForEach-Object { Split-Path $_.Path -Leaf }; 'fin'")
     r = subprocess.run([WINDOWS / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe", "-NoProfile",
                         "-Command", ver], capture_output=True, text=True,
-                       env={**os.environ, "CARPETA": str(APP / "python" / "tools")})
+                       env={**visual_c.ENTORNO, "CARPETA": str(APP / "python" / "tools")})
     if r.stdout.split() != ["fin"]:
         fallar(f"sin la firma de Python o de Microsoft: {r.stdout.strip()} {r.stderr.strip()[:300]}")
 
@@ -382,7 +379,7 @@ def preparar_python(origen: Path) -> None:
     que dejara ahí una prueba (las cachés de numba llevan rutas de este PC) se quita."""
     python, marca = APP / "python", SALIDA / "python.json"
     tools, en_origen = python / "tools", origen / "Lib" / "site-packages"
-    receta = repr((str(origen), VERSION_PYTHON, FUERA, PYSIDE, VISUAL_C,
+    receta = repr((str(origen), VERSION_PYTHON, FUERA, PYSIDE, visual_c.VISUAL_C,
                    sorted((d.name, d.version) for d in librerias(en_origen))))
     antes = json.loads(marca.read_text(encoding="utf-8")) if marca.is_file() else {}
     if antes.get("receta") == receta:

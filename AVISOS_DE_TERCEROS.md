@@ -28,6 +28,9 @@ Las demás licencias del proyecto (MIT, BSD, Apache, ISC, LGPL…) permiten el u
 edge-tts, lameenc, soxr) se usan como librerías que se instalan aparte y que el usuario puede cambiar, como pide esa
 licencia.
 
+El instalador lleva además nueve **librerías de Visual C++** de Microsoft, sin cambios y con su firma (en
+`python\tools`), que se reparten según las condiciones de Visual Studio.
+
 ## En la versión de Microsoft Store
 
 El paquete de la tienda lleva dentro lo que el instalador baja aparte, así que lo reparte el titular de la app:
